@@ -1,8 +1,11 @@
+import { buildingLayer } from './buildings.js';
+
 const VERTEX = `#version 300 es
 precision highp float;
 in vec3 aPosition;
 in vec4 aUv;
 in float aEdge;
+in float aStrength;
 uniform mat4 uView;
 uniform mat4 uProjection;
 uniform sampler2D uTerrain;
@@ -10,6 +13,7 @@ uniform float uRelief;
 out vec4 vUv;
 out vec3 vWorld;
 out float vEdge;
+out float vStrength;
 
 float heightField(vec3 rgb) {
     float luma=dot(rgb,vec3(0.2126,0.7152,0.0722));
@@ -19,9 +23,10 @@ float heightField(vec3 rgb) {
 void main() {
     vUv=aUv;
     vEdge=aEdge;
+    vStrength=aStrength;
     vWorld=aPosition;
     float relief=heightField(textureLod(uTerrain,aUv.xy,0.0).rgb);
-    vWorld.y-=0.013+aEdge*uRelief*relief;
+    vWorld.y-=0.013+aEdge*uRelief*relief*aStrength;
     gl_Position=uProjection*uView*vec4(vWorld,1.0);
 }`;
 
@@ -30,6 +35,7 @@ precision highp float;
 in vec4 vUv;
 in vec3 vWorld;
 in float vEdge;
+in float vStrength;
 uniform sampler2D uTerrain;
 uniform sampler2D uLightmap;
 uniform bool uLightmapUse;
@@ -55,10 +61,11 @@ void main() {
         color=color*baked.a+baked.rgb;
     }
     if(uFog)color=mix(color,uFogColor,smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w));
-    fragColor=vec4(color,uStrength*smoothstep(0.0,0.65,vEdge));
+    fragColor=vec4(color,uStrength*smoothstep(0.0,0.65,vEdge)*vStrength);
 }`;
 
 const materials=/(벽돌|바위|암석|자갈|돌길|돌바닥|판자|brick|cobble|stone|rock|gravel|slate|plank)/i;
+const roads=/(벽돌|돌길|돌바닥|포도|도로|길바닥|brick|cobble|road|path|street|pavement|plank)/i;
 const excluded=/(용암|lava|water|aquatic|snow|벽지|carpet)/i;
 const decoder=new TextDecoder('euc-kr');
 const clamp=(a,b,v)=>Math.max(a,Math.min(b,v));
@@ -78,17 +85,18 @@ function blend(points,i,stride,c,x,y) {
     return mix(mix(points[i+c],points[i+stride+c],x),mix(points[i+stride*2+c],points[i+stride*3+c],x),y);
 }
 
-export function subdivideNearby(map,centerX,centerZ) {
+export function subdivideNearby(map,centerX,centerZ,natural=1,road=1) {
     const {width,height,cellTexture,cellHeights,cellAtlas,cellLight,textureNames}=map;
     if (!cellTexture||!cellHeights||!cellAtlas||!cellLight||!textureNames) return [];
-    const eligible=textureNames.map(matches);
+    const eligible=textureNames.map(name=>matches(name)?(roads.test(textureName(name))?road:natural):0);
     const out=[];
     const cx=Math.floor(centerX/2),cz=Math.floor(centerZ/2);
     const reach=16;
     for (let z=Math.max(0,cz-reach);z<Math.min(height,cz+reach+1);z++) {
         for (let x=Math.max(0,cx-reach);x<Math.min(width,cx+reach+1);x++) {
             const i=x+z*width;
-            if (!eligible[cellTexture[i]]) continue;
+            const tileStrength=eligible[cellTexture[i]];
+            if (!tileStrength) continue;
             const dist=Math.hypot(x-cx,z-cz);
             if (dist>=reach||out.length>=850000) continue;
             const divisions=dist<8?4:2;
@@ -98,7 +106,7 @@ export function subdivideNearby(map,centerX,centerZ) {
                 const s=blend(cellAtlas,i*8,2,0,u,v),t=blend(cellAtlas,i*8,2,1,u,v);
                 const ls=mix(cellLight[i*4],cellLight[i*4+2],u),lt=mix(cellLight[i*4+1],cellLight[i*4+3],v);
                 const edge=Math.min(1,6*Math.min(u,v,1-u,1-v))*covered;
-                return [(x+u)*2,y,(z+v)*2,s,t,ls,lt,edge];
+                return [(x+u)*2,y,(z+v)*2,s,t,ls,lt,edge,tileStrength];
             };
             for(let v=0;v<divisions;v++) for(let u=0;u<divisions;u++) {
                 const a=vertex(u/divisions,v/divisions),b=vertex((u+1)/divisions,v/divisions);
@@ -111,14 +119,18 @@ export function subdivideNearby(map,centerX,centerZ) {
 }
 
 export default function init(settings,api) {
-    const strength=clamp(0,1,Number(settings?.strength??46)/100);
-    if (!strength) return;
+    const natural=clamp(0,1,Number(settings?.terrain_strength??settings?.strength??46)/100);
+    const road=clamp(0,1,Number(settings?.road_strength??settings?.strength??46)/100);
+    const structure=clamp(0,1,Number(settings?.building_strength??42)/100);
+    if (!(natural||road||structure)) return;
+    const buildings=structure?buildingLayer(structure):null;
     let map,program,buffer,vao,count=0,lastX,lastZ;
     api.graphics.hook({
         name:'Terrain Relief',
-        init(_gl,current){map=current;lastX=lastZ=undefined;},
+        init(_gl,current){map=current;lastX=lastZ=undefined;buildings?.init(current);},
         render(stage,ctx) {
-            if (stage!=='ground'||!map||!ctx.player||!ctx.gl.createVertexArray) return;
+            if (stage==='models') {buildings?.render(ctx);return;}
+            if ((!natural&&!road)||stage!=='ground'||!map||!ctx.player||!ctx.gl.createVertexArray) return;
             const {gl,player,modelView,projection,fog,light}=ctx;
             const textures=map.groundTextures?.();
             if (!textures?.atlas) return;
@@ -130,10 +142,10 @@ export default function init(settings,api) {
                 vao=gl.createVertexArray();
                 gl.bindVertexArray(vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-                for(const [name,size,offset] of [['aPosition',3,0],['aUv',4,12],['aEdge',1,28]]) {
+                for(const [name,size,offset] of [['aPosition',3,0],['aUv',4,12],['aEdge',1,28],['aStrength',1,32]]) {
                     const at=program.attribute[name];
                     gl.enableVertexAttribArray(at);
-                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,32,offset);
+                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,36,offset);
                 }
                 gl.bindVertexArray(oldVao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
@@ -141,8 +153,8 @@ export default function init(settings,api) {
             const x=Math.floor(player[0]/8)*8+4,z=Math.floor(player[1]/8)*8+4;
             if (x!==lastX||z!==lastZ) {
                 lastX=x;lastZ=z;
-                const vertices=subdivideNearby(map,x,z);
-                count=vertices.length/8;
+                const vertices=subdivideNearby(map,x,z,natural,road);
+                count=vertices.length/9;
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
                 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
@@ -171,8 +183,8 @@ export default function init(settings,api) {
             gl.uniform1i(u.uLightmapUse,Boolean(ctx.lightmap&&textures.lightmap));
             gl.uniformMatrix4fv(u.uView,false,modelView);
             gl.uniformMatrix4fv(u.uProjection,false,projection);
-            gl.uniform1f(u.uRelief,0.23*strength);
-            gl.uniform1f(u.uStrength,0.25+0.52*strength);
+            gl.uniform1f(u.uRelief,0.23);
+            gl.uniform1f(u.uStrength,0.74);
             gl.uniform3fv(u.uAmbient,light?.ambient||[0.35,0.35,0.35]);
             gl.uniform3fv(u.uDiffuse,light?.diffuse||[0.70,0.70,0.70]);
             gl.uniform3fv(u.uSun,light?.direction||[0,-1,0]);
@@ -194,6 +206,7 @@ export default function init(settings,api) {
             gl.useProgram(oldProgram);
         },
         free(gl) {
+            buildings?.free(gl);
             if (vao) gl.deleteVertexArray(vao);
             if (buffer) gl.deleteBuffer(buffer);
             if (program) gl.deleteProgram(program);

@@ -1,7 +1,7 @@
 {
   "name": "terrain-relief",
-  "version": "1.0.0",
-  "description": "CPU-subdivided textured relief on rock, brick, cobbles and planks. Adjustable in mod settings.",
+  "version": "1.1.0",
+  "description": "Subdivided relief on natural ground, roads, and textured building surfaces.",
   "author": "Local",
   "default": "off",
   "requires": {
@@ -10,12 +10,28 @@
   },
   "settings": [
     {
-      "key": "strength",
+      "key": "terrain_strength",
       "type": "number",
       "default": 46,
       "min": 0,
       "max": 100,
-      "label": "Relief strength"
+      "label": "Natural terrain relief"
+    },
+    {
+      "key": "road_strength",
+      "type": "number",
+      "default": 46,
+      "min": 0,
+      "max": 100,
+      "label": "Road and paving relief"
+    },
+    {
+      "key": "building_strength",
+      "type": "number",
+      "default": 42,
+      "min": 0,
+      "max": 100,
+      "label": "Building relief"
     }
   ]
 }
