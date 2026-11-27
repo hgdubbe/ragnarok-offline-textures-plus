@@ -1,0 +1,21 @@
+{
+  "name": "terrain-relief",
+  "version": "1.0.0",
+  "description": "CPU-subdivided textured relief on rock, brick, cobbles and planks. Adjustable in mod settings.",
+  "author": "Local",
+  "default": "off",
+  "requires": {
+    "app": ">=1.8.5",
+    "era": "any"
+  },
+  "settings": [
+    {
+      "key": "strength",
+      "type": "number",
+      "default": 46,
+      "min": 0,
+      "max": 100,
+      "label": "Relief strength"
+    }
+  ]
+}
