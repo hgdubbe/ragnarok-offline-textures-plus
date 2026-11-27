@@ -64,8 +64,8 @@ void main() {
     fragColor=vec4(color,uStrength*smoothstep(0.0,0.65,vEdge)*vStrength);
 }`;
 
-const materials=/(벽돌|바위|암석|자갈|돌길|돌바닥|판자|brick|cobble|stone|rock|gravel|slate|plank)/i;
-const roads=/(벽돌|돌길|돌바닥|포도|도로|길바닥|brick|cobble|road|path|street|pavement|plank)/i;
+const materials=/(벽돌|바위|암석|절벽|자갈|맨땅|돌길|돌바닥|판자|brick|cobble|stone|rock|gravel|slate|plank)/i;
+const roads=/(벽돌|돌길|돌바닥|포도|도로|길바닥|prt_도시|brick|cobble|road|path|street|pavement|plank)/i;
 const excluded=/(용암|lava|water|aquatic|snow|벽지|carpet)/i;
 const decoder=new TextDecoder('euc-kr');
 const clamp=(a,b,v)=>Math.max(a,Math.min(b,v));
@@ -78,7 +78,7 @@ function textureName(raw) {
 
 function matches(raw) {
     const name=textureName(raw);
-    return materials.test(name)&&!excluded.test(name);
+    return (materials.test(name)||roads.test(name))&&!excluded.test(name);
 }
 
 function blend(points,i,stride,c,x,y) {

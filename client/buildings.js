@@ -1,8 +1,8 @@
 import { readRsw,OBJECT } from './rsw.js';
 import { readRsm,compileModel,instanceMatrix } from './rsm.js';
 
-const material=/(brick|stone|rock|plank|roof|tile|wall|wood|mortar|벽돌|벽|돌|바위|기와|지붕|판자)/i;
-const structure=/(집|가옥|건물|성벽|지붕|다리|헛간|건축|house|building|wall|bridge|roof|castle|tower|arch|barn|cottage|hut)/i;
+const material=/(brick|stone|rock|plank|roof|tile|wall|wood|mortar|castle|벽돌|벽|돌|바위|기와|지붕|판자)/i;
+const structure=/(집|가옥|건물|성벽|성당|성_|성문|지붕|다리|헛간|건축|house|building|wall|bridge|roof|castle|tower|arch|barn|cottage|hut)/i;
 const exclude=/(glass|window|leaf|water|fence|cloth|flag|banner|유리|천막|깃발|나무잎)/i;
 const korean=new TextDecoder('euc-kr');
 const nameOf=s=>korean.decode(Uint8Array.from(String(s||''),c=>c.charCodeAt(0)&255));
@@ -72,7 +72,7 @@ export async function placements(map) {
     if(!/^[a-zA-Z0-9_@-]+$/.test(id))return [];
     try {
         const r=readRsw(await fetchBytes('/data/'+encodeURIComponent(id)+'.rsw'));
-        return r.objects.filter(o=>o.type===OBJECT.MODEL&&o.animType===0&&structure.test(nameOf(o.file))).map(o=>({
+        return r.objects.filter(o=>o.type===OBJECT.MODEL&&structure.test(nameOf(o.file))).map(o=>({
             object:o,x:o.position[0]/5+map.width,z:o.position[2]/5+map.height
         }));
     } catch {return [];}
@@ -114,6 +114,7 @@ export function buildingLayer(strength) {
     const loadModel=name=>{
         if(!modelCache.has(name))modelCache.set(name,fetchBytes(url('data/model',name)).then(data=>{
             const model=readRsm(data);
+            if(model.nodes.some(n=>n.rotKeyframes.length>1||n.posKeyframes.length>1||n.scaleKeyFrames.length>1))return null;
             return {model,compiled:compileModel(model)};
         }).catch(()=>null));
         return modelCache.get(name);
