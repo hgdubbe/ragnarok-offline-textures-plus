@@ -1,76 +1,66 @@
+import { parallaxControl } from './parallax-control.js';
+import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
+import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
 import { buildingLayer } from './buildings.js';
+import { LIGHT_EVENT, MATERIAL_DETAIL, materialEye, materialLight } from './lighting.js';
 
 const VERTEX = `#version 300 es
 precision highp float;
 in vec3 aPosition;
-in vec4 aUv;
-in float aEdge;
+in vec2 aUv;
 in float aStrength;
-uniform mat4 uView;
-uniform mat4 uProjection;
-uniform sampler2D uTerrain;
-uniform float uRelief;
-out vec4 vUv;
-out vec3 vWorld;
-out float vEdge;
+in vec4 aBounds;
+in float aHeightLayer;
+in float aDepthScale;
+uniform mat4 uView, uProjection;
+out vec2 vUv;
+out vec3 vPosition;
 out float vStrength;
-
-float heightField(vec3 rgb) {
-    float luma=dot(rgb,vec3(0.2126,0.7152,0.0722));
-    return smoothstep(0.18,0.76,luma);
-}
-
+flat out vec4 vBounds;
+flat out float vHeightLayer;
+flat out float vDepthScale;
 void main() {
     vUv=aUv;
-    vEdge=aEdge;
+    vPosition=aPosition;
     vStrength=aStrength;
-    vWorld=aPosition;
-    float relief=heightField(textureLod(uTerrain,aUv.xy,0.0).rgb);
-    vWorld.y-=0.013+aEdge*uRelief*relief*aStrength;
-    gl_Position=uProjection*uView*vec4(vWorld,1.0);
+    vBounds=aBounds;
+    vHeightLayer=aHeightLayer;
+    vDepthScale=aDepthScale;
+    gl_Position=uProjection*uView*vec4(aPosition,1.0);
+    gl_Position.z-=gl_Position.w*.000015;
 }`;
 
 const FRAGMENT = `#version 300 es
 precision highp float;
-in vec4 vUv;
-in vec3 vWorld;
-in float vEdge;
+in vec2 vUv;
+in vec3 vPosition;
 in float vStrength;
+flat in vec4 vBounds;
+flat in float vHeightLayer;
+flat in float vDepthScale;
+uniform highp sampler2DArray uHeightAtlas;
 uniform sampler2D uTerrain;
-uniform sampler2D uLightmap;
-uniform bool uLightmapUse;
-uniform vec3 uAmbient;
-uniform vec3 uDiffuse;
-uniform vec3 uSun;
-uniform float uStrength;
+uniform float uRelief;
+uniform vec3 uLightDir, uEye;
+uniform float uDepth;
 uniform bool uFog;
 uniform vec2 uFogRange;
-uniform vec3 uFogColor;
 out vec4 fragColor;
+#define GROUND_HEIGHTS
+${MATERIAL_DETAIL}
 
 void main() {
-    vec3 color=texture(uTerrain,vUv.xy).rgb;
-    vec3 normal=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
-    if(normal.y>0.0)normal=-normal;
-    float flatLight=max(0.0,-uSun.y);
-    float reliefLight=max(0.0,dot(normal,uSun));
-    vec3 shading=clamp(uAmbient+uDiffuse*flatLight+uDiffuse*(reliefLight-flatLight)*0.78,0.0,1.35);
-    color*=shading;
-    if(uLightmapUse) {
-        vec4 baked=texture(uLightmap,vUv.zw);
-        color=color*baked.a+baked.rgb;
-    }
-    if(uFog)color=mix(color,uFogColor,smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w));
-    fragColor=vec4(color,uStrength*smoothstep(0.0,0.65,vEdge)*vStrength);
+    float fogFade=uFog?1.0-smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w):1.0;
+    vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,uDepth*vDepthScale*sqrt(vStrength));
+    float change=materialDetail(uTerrain,vUv,shifted,vBounds,vPosition,uLightDir)*uRelief*sqrt(vStrength)*fogFade;
+    fragColor=reliefComposite(uTerrain,vUv,mix(vUv,shifted,fogFade),vBounds,change);
 }`;
 
-const materials=/(벽돌|바위|암석|절벽|자갈|맨땅|돌길|돌바닥|판자|brick|cobble|stone|rock|gravel|slate|plank)/i;
+const materials=/(벽돌|바위|암석|절벽|자갈|돌길|돌바닥|판자|brick|cobble|stone|rock|gravel|slate|plank)/i;
 const roads=/(벽돌|돌길|돌바닥|포도|도로|길바닥|prt_도시|brick|cobble|road|path|street|pavement|plank)/i;
 const excluded=/(용암|lava|water|aquatic|snow|벽지|carpet)/i;
 const decoder=new TextDecoder('euc-kr');
 const clamp=(a,b,v)=>Math.max(a,Math.min(b,v));
-const mix=(a,b,t)=>a+(b-a)*t;
-
 function textureName(raw) {
     const name=String(raw||'');
     return /[^\x00-\xff]/.test(name)?name:decoder.decode(Uint8Array.from(name,c=>c.charCodeAt(0)));
@@ -81,37 +71,43 @@ function matches(raw) {
     return (materials.test(name)||roads.test(name))&&!excluded.test(name);
 }
 
-function blend(points,i,stride,c,x,y) {
-    return mix(mix(points[i+c],points[i+stride+c],x),mix(points[i+stride*2+c],points[i+stride*3+c],x),y);
-}
-
-export function subdivideNearby(map,centerX,centerZ,natural=1,road=1) {
-    const {width,height,cellTexture,cellHeights,cellAtlas,cellLight,textureNames}=map;
-    if (!cellTexture||!cellHeights||!cellAtlas||!cellLight||!textureNames) return [];
-    const eligible=textureNames.map(name=>matches(name)?(roads.test(textureName(name))?road:natural):0);
+export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},layers=new Map()) {
+    const {width,height,cellTexture,cellHeights,cellAtlas,textureNames}=map;
+    if (!cellTexture||!cellHeights||!cellAtlas||!textureNames) return [];
+    const eligible=textureNames.map(name=>{
+        const role=catalog[materialKey(name)]?.[0];
+        if(role==='flat')return null;
+        if(role)return [role==='paving'?road:natural,materialDepthScale(role)];
+        if(!matches(name))return null;
+        return roads.test(textureName(name))?[road,1]:[natural,materialDepthScale()];
+    });
+    const cols=Math.max(1,Math.round(Math.sqrt(textureNames.length)));
+    const rows=Math.max(1,Math.ceil(Math.sqrt(textureNames.length)));
+    const atlasWidth=2**Math.ceil(Math.log2(cols*258));
+    const atlasHeight=2**Math.ceil(Math.log2(rows*258));
     const out=[];
     const cx=Math.floor(centerX/2),cz=Math.floor(centerZ/2);
     const reach=16;
     for (let z=Math.max(0,cz-reach);z<Math.min(height,cz+reach+1);z++) {
         for (let x=Math.max(0,cx-reach);x<Math.min(width,cx+reach+1);x++) {
             const i=x+z*width;
-            const tileStrength=eligible[cellTexture[i]];
-            if (!tileStrength) continue;
+            const material=eligible[cellTexture[i]];
+            if (!material?.[0]) continue;
+            const [tileStrength,depthScale]=material;
             const dist=Math.hypot(x-cx,z-cz);
             if (dist>=reach||out.length>=850000) continue;
-            const divisions=dist<8?4:2;
-            const covered=1-clamp(0,1,(dist-11)/5);
-            const vertex=(u,v)=>{
-                const y=blend(cellHeights,i*4,1,0,u,v);
-                const s=blend(cellAtlas,i*8,2,0,u,v),t=blend(cellAtlas,i*8,2,1,u,v);
-                const ls=mix(cellLight[i*4],cellLight[i*4+2],u),lt=mix(cellLight[i*4+1],cellLight[i*4+3],v);
-                const edge=Math.min(1,6*Math.min(u,v,1-u,1-v))*covered;
-                return [(x+u)*2,y,(z+v)*2,s,t,ls,lt,edge,tileStrength];
-            };
-            for(let v=0;v<divisions;v++) for(let u=0;u<divisions;u++) {
-                const a=vertex(u/divisions,v/divisions),b=vertex((u+1)/divisions,v/divisions);
-                const c=vertex(u/divisions,(v+1)/divisions),d=vertex((u+1)/divisions,(v+1)/divisions);
-                out.push(...a,...b,...c,...b,...d,...c);
+            const strength=tileStrength*(1-clamp(0,1,(dist-11)/5));
+            const k=i*8;
+            const u=[cellAtlas[k],cellAtlas[k+2],cellAtlas[k+4],cellAtlas[k+6]];
+            const v=[cellAtlas[k+1],cellAtlas[k+3],cellAtlas[k+5],cellAtlas[k+7]];
+            // The client packs full image slots with a 1-texel border.
+            // A ground face can show only part of that slot.
+            const texture=cellTexture[i];
+            const px=(texture%cols)*258+1,py=Math.floor(texture/cols)*258+1;
+            const bounds=[px/atlasWidth,py/atlasHeight,(px+256)/atlasWidth,(py+256)/atlasHeight];
+            for (const corner of [0,1,3,3,2,0]) {
+                out.push((x+(corner&1))*2,cellHeights[i*4+corner],(z+(corner>>1))*2,
+                    u[corner],v[corner],strength,...bounds,layers.get(cellTexture[i])??-1,depthScale);
             }
         }
     }
@@ -122,16 +118,36 @@ export default function init(settings,api) {
     const natural=clamp(0,1,Number(settings?.terrain_strength??settings?.strength??46)/100);
     const road=clamp(0,1,Number(settings?.road_strength??settings?.strength??46)/100);
     const structure=clamp(0,1,Number(settings?.building_strength??42)/100);
-    if (!(natural||road||structure)) return;
-    const buildings=structure?buildingLayer(structure):null;
+    const getDepth=parallaxControl(settings?.surface_depth,api);
+    const props=clamp(0,1,Number(settings?.prop_strength??35)/100);
+    if (!(natural||road||structure||props)) return;
+    const buildings=structure||props?buildingLayer(structure,props,getDepth):null;
     let map,program,buffer,vao,count=0,lastX,lastZ;
+    let skyDirection=null,catalog={},generation=0,pendingAtlas=[],heightAtlas=null;
+    const layers=new Map();
+    const capture=createSurfaceCapture();
+    const receiveLight=event=>{skyDirection=event.detail??null;};
     api.graphics.hook({
-        name:'Terrain Relief',
-        init(_gl,current){map=current;lastX=lastZ=undefined;buildings?.init(current);},
+        name:'Textures+',
+        init(gl,current){
+            map=current;lastX=lastZ=undefined;
+            globalThis.addEventListener(LIGHT_EVENT,receiveLight);
+            buildings?.init(current);
+            const currentGeneration=++generation;
+            void materialCatalog().then(async index=>{
+                if(currentGeneration!==generation)return;
+                catalog=index;
+                const wanted=(current.textureNames??[]).map((name,i)=>[i,index[materialKey(name)]])
+                    .filter(([,entry])=>entry?.[1]).slice(0,Math.min(192,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)));
+                const ready=await Promise.all(wanted.map(async([i,entry])=>[i,await heightImage(entry)]));
+                if(currentGeneration===generation)pendingAtlas=ready.filter(([,image])=>image);
+                lastX=lastZ=undefined;
+            });
+        },
         render(stage,ctx) {
-            if (stage==='models') {buildings?.render(ctx);return;}
+            if (stage==='models') {buildings?.render(ctx,skyDirection);return;}
             if ((!natural&&!road)||stage!=='ground'||!map||!ctx.player||!ctx.gl.createVertexArray) return;
-            const {gl,player,modelView,projection,fog,light}=ctx;
+            const {gl,player,modelView,projection,fog}=ctx;
             const textures=map.groundTextures?.();
             if (!textures?.atlas) return;
             const oldVao=gl.getParameter(gl.VERTEX_ARRAY_BINDING),oldBuffer=gl.getParameter(gl.ARRAY_BUFFER_BINDING);
@@ -142,19 +158,38 @@ export default function init(settings,api) {
                 vao=gl.createVertexArray();
                 gl.bindVertexArray(vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-                for(const [name,size,offset] of [['aPosition',3,0],['aUv',4,12],['aEdge',1,28],['aStrength',1,32]]) {
+                for(const [name,size,offset] of [['aPosition',3,0],['aUv',2,12],['aStrength',1,20],['aBounds',4,24],['aHeightLayer',1,40],['aDepthScale',1,44]]) {
                     const at=program.attribute[name];
                     gl.enableVertexAttribArray(at);
-                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,36,offset);
+                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,48,offset);
                 }
                 gl.bindVertexArray(oldVao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
             }
+            if(pendingAtlas){
+                const unit=gl.getParameter(gl.ACTIVE_TEXTURE);
+                gl.activeTexture(gl.TEXTURE1);
+                const previous=gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
+                heightAtlas=gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D_ARRAY,heightAtlas);
+                gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA8,128,128,Math.max(1,pendingAtlas.length));
+                for(const [layer,[index,image]] of pendingAtlas.entries()){
+                    if(image.width!==128||image.height!==128)continue;
+                    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,image);
+                    layers.set(index,layer);
+                }
+                gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+                gl.bindTexture(gl.TEXTURE_2D_ARRAY,previous);
+                gl.activeTexture(unit);
+                pendingAtlas=null;
+                lastX=lastZ=undefined;
+            }
             const x=Math.floor(player[0]/8)*8+4,z=Math.floor(player[1]/8)*8+4;
             if (x!==lastX||z!==lastZ) {
                 lastX=x;lastZ=z;
-                const vertices=subdivideNearby(map,x,z,natural,road);
-                count=vertices.length/9;
+                const vertices=nearbySurfaces(map,x,z,natural,road,catalog,layers);
+                count=vertices.length/12;
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
                 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
@@ -164,49 +199,56 @@ export default function init(settings,api) {
             const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),depth=gl.isEnabled(gl.DEPTH_TEST);
             const depthMask=gl.getParameter(gl.DEPTH_WRITEMASK);
             const blendModes=[gl.BLEND_SRC_RGB,gl.BLEND_DST_RGB,gl.BLEND_SRC_ALPHA,gl.BLEND_DST_ALPHA].map(n=>gl.getParameter(n));
+            const surfaceDepth=getDepth();
+            const scene=surfaceDepth>0?capture.take(gl):null;
             gl.useProgram(program);
             gl.bindVertexArray(vao);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+            if(scene)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
+            gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
             gl.disable(gl.CULL_FACE);
             gl.enable(gl.DEPTH_TEST);
-            gl.depthMask(true);
+            gl.depthMask(false);
             const u=program.uniform;
-            const bound=[];
-            for (const [unit,texture] of [textures.atlas,textures.lightmap||textures.atlas].entries()) {
-                gl.activeTexture(gl.TEXTURE0+unit);
-                bound[unit]=gl.getParameter(gl.TEXTURE_BINDING_2D);
-                gl.bindTexture(gl.TEXTURE_2D,texture);
-            }
+            gl.activeTexture(gl.TEXTURE0);
+            const bound=gl.getParameter(gl.TEXTURE_BINDING_2D);
+            gl.bindTexture(gl.TEXTURE_2D,textures.atlas);
             gl.uniform1i(u.uTerrain,0);
-            gl.uniform1i(u.uLightmap,1);
-            gl.uniform1i(u.uLightmapUse,Boolean(ctx.lightmap&&textures.lightmap));
+            gl.activeTexture(gl.TEXTURE1);
+            const originalArray=gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
+            gl.bindTexture(gl.TEXTURE_2D_ARRAY,heightAtlas);
+            gl.uniform1i(u.uHeightAtlas,1);
             gl.uniformMatrix4fv(u.uView,false,modelView);
             gl.uniformMatrix4fv(u.uProjection,false,projection);
-            gl.uniform1f(u.uRelief,0.23);
-            gl.uniform1f(u.uStrength,0.74);
-            gl.uniform3fv(u.uAmbient,light?.ambient||[0.35,0.35,0.35]);
-            gl.uniform3fv(u.uDiffuse,light?.diffuse||[0.70,0.70,0.70]);
-            gl.uniform3fv(u.uSun,light?.direction||[0,-1,0]);
+            gl.uniform1f(u.uRelief,1.0);
+            gl.uniform1f(u.uDepth,surfaceDepth);
+            gl.uniform3fv(u.uLightDir,materialLight(skyDirection,ctx.light?.direction));
+            gl.uniform3fv(u.uEye,materialEye(modelView));
             gl.uniform1i(u.uFog,Boolean(fog?.use&&fog.exist));
             gl.uniform2f(u.uFogRange,fog?.near??0,fog?.far??1);
-            gl.uniform3fv(u.uFogColor,fog?.color||[1,1,1]);
+            const restoreScene=bindSurfaceCapture(gl,program,u,scene,textures.atlas);
             gl.drawArrays(gl.TRIANGLES,0,count);
-            for (let i=0;i<bound.length;i++) {
-                gl.activeTexture(gl.TEXTURE0+i);
-                gl.bindTexture(gl.TEXTURE_2D,bound[i]);
-            }
+            restoreScene();
+            gl.bindTexture(gl.TEXTURE_2D_ARRAY,originalArray);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D,bound);
             gl.activeTexture(active);
             gl.depthMask(depthMask);
             gl.blendFuncSeparate(...blendModes);
-            if (!blend) gl.disable(gl.BLEND);
+            if(!blend)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
             if (cull) gl.enable(gl.CULL_FACE);
             if (!depth) gl.disable(gl.DEPTH_TEST);
             gl.bindVertexArray(oldVao);
             gl.useProgram(oldProgram);
         },
         free(gl) {
+            globalThis.removeEventListener(LIGHT_EVENT,receiveLight);
+            skyDirection=null;
+            ++generation;
+            catalog={};layers.clear();pendingAtlas=null;
+            if(heightAtlas)gl.deleteTexture(heightAtlas);
+            heightAtlas=null;
             buildings?.free(gl);
+            capture.free(gl);
             if (vao) gl.deleteVertexArray(vao);
             if (buffer) gl.deleteBuffer(buffer);
             if (program) gl.deleteProgram(program);

@@ -1,10 +1,10 @@
-# Terrain Relief
+# Textures+
 
-Nearby structured surfaces gain relief from additional geometry. Height comes from the texture. Both terrain and static building surfaces use the same approach. The game supplies collision. Mod Settings has independent strength controls for natural terrain, roads, and buildings. Set any strength to zero to turn off relief for that category.
+The original texture supplies recessed details, lit edges, and fine grain. The effect shades those features on the original terrain and building surfaces. Mod Settings has independent strength controls for natural terrain, roads, and buildings. Set any strength to zero to turn off relief for that category.
 
-Place the mod under state/mods and enable it from Settings. Requires Ragnarok Offline 1.8.5 or later.
+Place the mod in the Textures+ folder under state/mods and enable it from Settings. Requires Ragnarok Offline 1.8.5 or later.
 
-## Playtest
+## Playtest of version 1.1.1
 
 The installed desktop game drew natural terrain relief at Morroc Field, paving relief in Prontera, and building relief on Prontera's stone fortifications. The natural and road categories were checked independently against the live map data. Material support follows the asset names recognized by the mod.
 
@@ -13,3 +13,40 @@ The installed desktop game drew natural terrain relief at Morroc Field, paving r
 ![Paving relief around Prontera fountain square](docs/images/prontera-roads.png)
 
 ![Stone wall with building relief along the right edge in Prontera](docs/images/prontera-wall.png)
+
+## Material height and view depth
+
+The material catalog is served at `/data/texture/ragnarok-materials/index.json`.
+Keys are original texture paths relative to `data/texture`. Each value is
+`[category, filename]`, with a 128 × 128 grayscale PNG in the same directory.
+White represents a high surface. Black represents a recessed surface. A
+missing height map uses the base texture as a fallback. Ground height maps
+are loaded in a bounded GPU texture array. Static models load maps as needed.
+
+The shader traces the viewing direction through the height map, samples the
+base texture at the resulting position, and shades the slope in world space.
+Living Light supplies sun and moon direction when active. Natural ground,
+roads, buildings, and props each retain independent strength controls.
+The pack catalog is supplemented by a stock-world catalog when installed.
+A warehouse-specific catalog provides height maps for the original Prontera
+façades, including pale recessed mortar. Stock colors still come from the
+original GRF. The optional third field in a catalog entry scales depth for
+the surface. A `flat` entry skips the relief pass for effects, glass and
+other material that should appear flat.
+
+In game, press Escape and choose **Textures+** to adjust **Parallax strength**.
+Changes appear while you drag, and the game remembers the value. At 0%,
+parallax is off and the independent relief shading settings still apply.
+
+![Textures+ parallax slider and Escape menu button in Payon](docs/images/textures-plus-in-game.png)
+ Paving
+gets the full depth setting. Rock and buildings get a slightly lower
+setting, with progressively shallower relief on props, natural ground,
+and foliage. The GRF texture pack includes water and backdrop textures
+without height maps.
+
+These maps change how depth reads within a surface. The original geometry
+continues to define silhouettes, collision, and cast shadows. Use a denser
+replacement mesh for features that must protrude past an edge. Generated
+height maps are editable starting points. Verify that highs and lows match
+the depicted material before using them on a large scale.

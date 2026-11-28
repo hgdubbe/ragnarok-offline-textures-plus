@@ -1,8 +1,13 @@
+import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
+import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
+import { decodeTga } from './tga.js';
 import { readRsw,OBJECT } from './rsw.js';
 import { readRsm,compileModel,instanceMatrix } from './rsm.js';
+import { MATERIAL_DETAIL, materialEye, materialLight } from './lighting.js';
 
 const material=/(brick|stone|rock|plank|roof|tile|wall|wood|mortar|castle|벽돌|벽|돌|바위|기와|지붕|판자)/i;
-const structure=/(집|가옥|건물|성벽|성당|성_|성문|지붕|다리|헛간|건축|house|building|wall|bridge|roof|castle|tower|arch|barn|cottage|hut)/i;
+const structure=/(집|가옥|건물|성벽|성당|성_|성문|지붕|다리|헛간|건축|house|building|wall|bridge|roof|castle|tower|arch|barn|cottage|hut|warehouse|창고|민가|상점|여관)/i;
+const hardProp=/(바위|암석|돌덩|석상|돌상|상자|나무통|wooden.?box|crate|barrel|statue|boulder|rock)/i;
 const exclude=/(glass|window|leaf|water|fence|cloth|flag|banner|유리|천막|깃발|나무잎)/i;
 const korean=new TextDecoder('euc-kr');
 const nameOf=s=>korean.decode(Uint8Array.from(String(s||''),c=>c.charCodeAt(0)&255));
@@ -14,51 +19,42 @@ const url=(root,name)=>'/'+root+'/'+String(name).replace(/\\/g,'/').split('/').m
 const VERTEX=`#version 300 es
 precision highp float;
 in vec3 aPosition;
-in vec3 aNormal;
 in vec2 aUv;
-in float aEdge;
-uniform mat4 uView;
-uniform mat4 uProjection;
-uniform sampler2D uImage;
-uniform float uRelief;
+uniform mat4 uView, uProjection;
 out vec2 vUv;
-out vec3 vSurface;
-out vec3 vNormal;
-out float vEdge;
+out vec3 vPosition;
 void main(){
-    vUv=aUv;vNormal=aNormal;vEdge=aEdge;
-    vec4 paint=textureLod(uImage,aUv,0.0);
-    float height=smoothstep(.20,.76,dot(paint.rgb,vec3(.2126,.7152,.0722)))*paint.a;
-    vSurface=aPosition+aNormal*(.010+uRelief*height*aEdge);
-    gl_Position=uProjection*uView*vec4(vSurface,1.0);
+    vUv=aUv;
+    vPosition=aPosition;
+    gl_Position=uProjection*uView*vec4(aPosition,1.0);
+    gl_Position.z-=gl_Position.w*.000015;
 }`;
 
 const FRAGMENT=`#version 300 es
 precision highp float;
 in vec2 vUv;
-in vec3 vSurface;
-in vec3 vNormal;
-in float vEdge;
-uniform sampler2D uImage;
-uniform vec3 uSun;
-uniform vec3 uLight;
-uniform float uStrength;
+in vec3 vPosition;
+uniform sampler2D uImage,uHeightMap;
+uniform bool uHasHeight,uHardSurface;
+uniform float uRelief;
+uniform vec3 uLightDir, uEye;
+uniform float uDepth;
 uniform bool uFog;
 uniform vec2 uFogRange;
-uniform vec3 uFogColor;
 out vec4 fragColor;
+#define MODEL_MATERIAL
+${MATERIAL_DETAIL}
+bool opaqueModelPixel(vec4 pixel){
+    return pixel.a>=.98 && !(pixel.r>.95 && pixel.g<.05 && pixel.b>.95);
+}
 void main(){
-    vec4 paint=texture(uImage,vUv);
-    if(paint.a<.98||vEdge<.008)discard;
-    vec3 base=normalize(vNormal);
-    vec3 n=normalize(cross(dFdx(vSurface),dFdy(vSurface)));
-    if(dot(n,base)<0.) n=-n;
-    float shade=max(dot(n,uSun),0.0);
-    float original=max(dot(base,uSun),0.0);
-    float bump=clamp((shade-original)*.62,-.27,.28);
-    vec3 color=paint.rgb*(uLight+bump);
-    if(uFog)color=mix(color,uFogColor,smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w));
-    fragColor=vec4(color,uStrength*smoothstep(.0,.44,vEdge));
+    if(!opaqueModelPixel(texture(uImage,vUv)))discard;
+    float fogFade=uFog?1.0-smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w):1.0;
+    vec4 bounds=vec4(-1e4,-1e4,1e4,1e4);
+    vec2 shifted=materialParallax(uImage,vUv,bounds,vPosition,uEye,uDepth);
+    float change=materialDetail(uImage,vUv,shifted,bounds,vPosition,uLightDir)*uRelief*fogFade;
+    if(!opaqueModelPixel(texture(uImage,shifted)))discard;
+    fragColor=reliefComposite(uImage,vUv,mix(vUv,shifted,fogFade),bounds,change);
 }`;
 
 async function fetchBytes(path) {
@@ -67,13 +63,13 @@ async function fetchBytes(path) {
     return new Uint8Array(await r.arrayBuffer());
 }
 
-export async function placements(map) {
+export async function placements(map,hasCatalog=false) {
     const id=String(map.name||'').replace(/\.(gat|rsw)$/i,'');
     if(!/^[a-zA-Z0-9_@-]+$/.test(id))return [];
     try {
         const r=readRsw(await fetchBytes('/data/'+encodeURIComponent(id)+'.rsw'));
-        return r.objects.filter(o=>o.type===OBJECT.MODEL&&structure.test(nameOf(o.file))).map(o=>({
-            object:o,x:o.position[0]/5+map.width,z:o.position[2]/5+map.height
+        return r.objects.filter(o=>o.type===OBJECT.MODEL&&(hasCatalog||structure.test(nameOf(o.file))||hardProp.test(nameOf(o.file)))).map(o=>({
+            object:o,kind:structure.test(nameOf(o.file))?'building':'prop',x:o.position[0]/5+map.width,z:o.position[2]/5+map.height
         }));
     } catch {return [];}
 }
@@ -86,31 +82,19 @@ export function geometry(compiled,matrix) {
         matrix[2]*offset[0]+matrix[6]*offset[1]+matrix[10]*offset[2]+matrix[14],
     ];
     for(let i=0;i+26<compiled.length && result.length<180000;i+=27){
-        const a=transform(compiled.subarray(i,i+3)),b=transform(compiled.subarray(i+9,i+12)),c=transform(compiled.subarray(i+18,i+21));
-        const v=b.map((n,k)=>n-a[k]),w=c.map((n,k)=>n-a[k]);
-        const n=[v[1]*w[2]-v[2]*w[1],v[2]*w[0]-v[0]*w[2],v[0]*w[1]-v[1]*w[0]];
-        const area=Math.hypot(...n);
-        if(area<0.40||compiled[i+8]<.99) continue;
-        for(let j=0;j<3;j++)n[j]/=area;
-        const uv=[0,9,18].map(j=>[compiled[i+j+6],compiled[i+j+7]]);
-        const divisions=Math.min(8,Math.max(3,Math.ceil(Math.sqrt(area)*2.2)));
-        const vertex=(x,y)=>{
-            const f=x/divisions,g=y/divisions,h=1-f-g;
-            return [a[0]*h+b[0]*f+c[0]*g,a[1]*h+b[1]*f+c[1]*g,a[2]*h+b[2]*f+c[2]*g,...n,
-                uv[0][0]*h+uv[1][0]*f+uv[2][0]*g,uv[0][1]*h+uv[1][1]*f+uv[2][1]*g,Math.min(1,8*Math.min(f,g,h))];
-        };
-        for(let y=0;y<divisions;y++)for(let x=0;x<divisions-y;x++){
-            const p=vertex(x,y),q=vertex(x+1,y),r=vertex(x,y+1);
-            result.push(...p,...q,...r);
-            if(x+y<divisions-1)result.push(...q,...vertex(x+1,y+1),...r);
+        if(compiled[i+8]<.99) continue;
+        for(const offset of [i,i+9,i+18]){
+            result.push(...transform(compiled.subarray(offset,offset+3)),compiled[offset+6],compiled[offset+7]);
         }
     }
     return result;
 }
 
-export function buildingLayer(strength) {
+export function buildingLayer(buildingStrength,propStrength,getDepth) {
     let map,models=[],chunks=[],request=0,lastSector='',pending=null,glProgram,vao;
-    const modelCache=new Map(), images=new Map(), gpuTextures=new Map();
+    const modelCache=new Map(), images=new Map(), gpuTextures=new Map(), gpuHeights=new Map();
+    let materials={};
+    const capture=createSurfaceCapture();
     const loadModel=name=>{
         if(!modelCache.has(name))modelCache.set(name,fetchBytes(url('data/model',name)).then(data=>{
             const model=readRsm(data);
@@ -121,9 +105,13 @@ export function buildingLayer(strength) {
     };
     const loadImage=name=>{
         if(!images.has(name)){
-            const waiting=new Promise(resolve=>{
+            const path=url('data/texture',name);
+            const waiting=/\.tga$/i.test(name)?fetchBytes(path).then(bytes=>{
+                const {data,width,height}=decodeTga(bytes);
+                return new ImageData(data,width,height);
+            }).catch(()=>null):new Promise(resolve=>{
                 const img=new Image();
-                img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=url('data/texture',name);
+                img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=path;
             });
             images.set(name,waiting);
         }
@@ -131,25 +119,37 @@ export function buildingLayer(strength) {
     };
     async function assemble(current,list,token){
         const batches=new Map();
-        const resolved=await Promise.all(list.map(async({object})=>{
+        const resolved=await Promise.all(list.map(async({object,kind})=>{
+            const strength=kind==='building'?buildingStrength:propStrength;
+            if(!strength&&!Object.keys(materials).length)return null;
             const entry=await loadModel(object.file);
             if(!entry)return null;
-            return {entry,matrix:instanceMatrix(entry.model,object,current.width,current.height)};
+            return {entry,strength,kind,matrix:instanceMatrix(entry.model,object,current.width,current.height)};
         }));
         if(token!==request)return;
         for(const pair of resolved){
             if(!pair)continue;
-            const {entry,matrix}=pair;
+            const {entry,matrix,strength,kind}=pair;
             for(const mesh of entry.compiled.meshes){
                 const texture=entry.model.textures[mesh.texture];
-                if(!texture||!material.test(nameOf(texture))||exclude.test(nameOf(texture)))continue;
-                let target=batches.get(texture);
-                if(!target){target=[];batches.set(texture,target);}
+                if(!texture)continue;
+                const entryMaterial=materials[materialKey(texture)];
+                if(entryMaterial?.[0]==='flat')continue;
+                const label=nameOf(texture);
+                if(!entryMaterial&&(!strength||exclude.test(label)||(kind!=='building'&&!material.test(label))))continue;
+                const role=entryMaterial?.[0];
+                const level=role==='flora'?Math.min(propStrength,.30)
+                    :role==='building'?buildingStrength:entryMaterial?propStrength:strength;
+                if(!level)continue;
+                const key=texture+'\u0001'+level;
+                let record=batches.get(key);
+                if(!record){record={name:texture,vertices:[],strength:level,entryMaterial};batches.set(key,record);}
+                const target=record.vertices;
                 if(target.length>=360000)continue;
                 for(const num of geometry(mesh.data,matrix))target.push(num);
             }
         }
-        const ready=await Promise.all([...batches].map(async([name,vertices])=>({name,vertices,img:await loadImage(name)})));
+        const ready=await Promise.all([...batches.values()].map(async record=>({...record,img:await loadImage(record.name),height:await heightImage(record.entryMaterial)})));
         if(token===request)pending=ready.filter(c=>c.img&&c.vertices.length);
     }
     function clearBuffers(gl){for(const c of chunks)gl.deleteBuffer(c.buffer);chunks=[];}
@@ -157,17 +157,22 @@ export function buildingLayer(strength) {
         init(current){
             map=current;lastSector='';pending=null;
             const token=++request;
-            placements(current).then(found=>{if(token===request)models=found;});
+            materialCatalog().then(async index=>{
+                if(token!==request)return;
+                materials=index;
+                const found=await placements(current,Object.keys(index).length>0);
+                if(token===request){models=found;lastSector='';}
+            });
         },
-        render(ctx){
+        render(ctx,skyDirection){
             if(!map||!models.length||!ctx.player||!ctx.gl.createVertexArray)return;
-            const {gl,modelView,projection,fog,light}=ctx;
+            const {gl,modelView,projection,fog}=ctx;
             const [px,pz]=ctx.player;
             const sector=Math.floor(px/12)+':'+Math.floor(pz/12);
             if(sector!==lastSector){
                 lastSector=sector;
                 const near=models.map(m=>[Math.hypot(m.x-px,m.z-pz),m]).filter(([distance])=>distance<30)
-                    .sort((a,b)=>a[0]-b[0]).slice(0,12).map(([,m])=>m);
+                    .sort((a,b)=>a[0]-b[0]).slice(0,36).map(([,m])=>m);
                 void assemble(map,near,++request);
             }
             if(!chunks.length&&!pending?.length)return;
@@ -181,9 +186,12 @@ export function buildingLayer(strength) {
             const depthMask=gl.getParameter(gl.DEPTH_WRITEMASK);
             gl.activeTexture(gl.TEXTURE0);
             const oldTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+            gl.activeTexture(gl.TEXTURE1);
+            const oldHeight=gl.getParameter(gl.TEXTURE_BINDING_2D);
+            gl.activeTexture(gl.TEXTURE0);
             if(pending){
                 clearBuffers(gl);
-                for(const {name,vertices,img} of pending){
+                for(const {name,vertices,img,strength,height,entryMaterial} of pending){
                     if(!gpuTextures.has(name)){
                         const texture=gl.createTexture();
                         gpuTextures.set(name,texture);
@@ -196,39 +204,67 @@ export function buildingLayer(strength) {
                         gl.generateMipmap(gl.TEXTURE_2D);
                         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
                     }
+                    if(height&&!gpuHeights.has(name)){
+                        const texture=gl.createTexture();
+                        gl.activeTexture(gl.TEXTURE1);
+                        gl.bindTexture(gl.TEXTURE_2D,texture);
+                        const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+                        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+                        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,height);
+                        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+                        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+                        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+                        gl.activeTexture(gl.TEXTURE0);
+                        gpuHeights.set(name,texture);
+                    }
                     const buffer=gl.createBuffer();
                     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
                     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
-                    chunks.push({buffer,size:vertices.length/9,texture:gpuTextures.get(name)});
+                    const role=entryMaterial?.[0];
+                    const hardSurface=Boolean(height)&&['building','rock','paving'].includes(role);
+                    chunks.push({buffer,size:vertices.length/5,strength,hardSurface,
+                        depthScale:materialDepthScale(role)*(hardSurface?2:1)*(entryMaterial?.[2]??1),
+                        texture:gpuTextures.get(name),height:gpuHeights.get(name)});
                 }
                 pending=null;
             }
+            const depthAmount=getDepth();
+            const scene=depthAmount>0?capture.take(gl):null;
             gl.bindVertexArray(vao);
             gl.useProgram(glProgram);
-            gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-            gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+            if(scene)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
+            gl.blendFuncSeparate(gl.DST_COLOR,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+            gl.enable(gl.DEPTH_TEST);gl.depthMask(false);
             gl.enable(gl.CULL_FACE);
             const u=glProgram.uniform;
             gl.uniformMatrix4fv(u.uView,false,modelView);
             gl.uniformMatrix4fv(u.uProjection,false,projection);
             gl.uniform1i(u.uImage,0);
-            gl.uniform1f(u.uRelief,.28*strength);
-            gl.uniform1f(u.uStrength,.31+.44*strength);
-            gl.uniform3fv(u.uSun,light?.direction||[0,-1,0]);
-            gl.uniform3fv(u.uLight,[0,1,2].map(i=>Math.min(1.05,(light?.ambient?.[i]??.35)+.61*(light?.diffuse?.[i]??.8))));
+            gl.uniform1i(u.uHeightMap,1);
+            gl.uniform3fv(u.uLightDir,materialLight(skyDirection,ctx.light?.direction));
+            gl.uniform3fv(u.uEye,materialEye(modelView));
             gl.uniform1i(u.uFog,Boolean(fog?.use&&fog.exist));
             gl.uniform2f(u.uFogRange,fog?.near??0,fog?.far??1);
-            gl.uniform3fv(u.uFogColor,fog?.color||[1,1,1]);
+            const restoreScene=bindSurfaceCapture(gl,glProgram,u,scene,chunks[0]?.texture??null);
             for(const c of chunks){
+                gl.uniform1f(u.uRelief,Math.sqrt(c.strength));
+                gl.uniform1f(u.uDepth,depthAmount*c.depthScale*Math.sqrt(c.strength));
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D,c.height??c.texture);
+                gl.uniform1i(u.uHasHeight,Boolean(c.height));
+                gl.uniform1i(u.uHardSurface,c.hardSurface);
+                gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D,c.texture);gl.bindBuffer(gl.ARRAY_BUFFER,c.buffer);
-                for(const [name,n,offset] of [['aPosition',3,0],['aNormal',3,12],['aUv',2,24],['aEdge',1,32]]){
-                    const a=glProgram.attribute[name];gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,36,offset);
+                for(const [name,n,offset] of [['aPosition',3,0],['aUv',2,12]]){
+                    const a=glProgram.attribute[name];gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,n,gl.FLOAT,false,20,offset);
                 }
                 gl.drawArrays(gl.TRIANGLES,0,c.size);
             }
-            gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldUnit);
+            restoreScene();
+            gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,oldHeight);
+            gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldUnit);
             if(!cull)gl.disable(gl.CULL_FACE);
-            if(!blend)gl.disable(gl.BLEND);
+            if(!blend)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
             if(!depth)gl.disable(gl.DEPTH_TEST);
             gl.blendFuncSeparate(...blendModes);gl.depthMask(depthMask);
             gl.bindVertexArray(oldVao);gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);gl.useProgram(oldProgram);
@@ -236,9 +272,12 @@ export function buildingLayer(strength) {
         free(gl){
             request++;map=null;models=[];pending=null;lastSector='';
             clearBuffers(gl);
+            capture.free(gl);
             if(glProgram)gl.deleteProgram(glProgram);
             if(vao)gl.deleteVertexArray(vao);
             for(const texture of gpuTextures.values())gl.deleteTexture(texture);
+            for(const texture of gpuHeights.values())gl.deleteTexture(texture);
+            gpuHeights.clear();materials={};
             gpuTextures.clear();images.clear();modelCache.clear();glProgram=vao=null;
         }
     };
