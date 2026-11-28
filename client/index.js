@@ -1,4 +1,4 @@
-import { parallaxControl } from './parallax-control.js';
+import { parallaxControl, parallaxRoles } from './parallax-control.js';
 import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
 import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
 import { buildingLayer } from './buildings.js';
@@ -12,6 +12,7 @@ in float aStrength;
 in vec4 aBounds;
 in float aHeightLayer;
 in float aDepthScale;
+in float aMaterial;
 uniform mat4 uView, uProjection;
 out vec2 vUv;
 out vec3 vPosition;
@@ -19,6 +20,7 @@ out float vStrength;
 flat out vec4 vBounds;
 flat out float vHeightLayer;
 flat out float vDepthScale;
+flat out int vMaterial;
 void main() {
     vUv=aUv;
     vPosition=aPosition;
@@ -26,6 +28,7 @@ void main() {
     vBounds=aBounds;
     vHeightLayer=aHeightLayer;
     vDepthScale=aDepthScale;
+    vMaterial=int(aMaterial);
     gl_Position=uProjection*uView*vec4(aPosition,1.0);
     gl_Position.z-=gl_Position.w*.000015;
 }`;
@@ -38,11 +41,12 @@ in float vStrength;
 flat in vec4 vBounds;
 flat in float vHeightLayer;
 flat in float vDepthScale;
+flat in int vMaterial;
 uniform highp sampler2DArray uHeightAtlas;
 uniform sampler2D uTerrain;
 uniform float uRelief;
 uniform vec3 uLightDir, uEye;
-uniform float uDepth;
+uniform vec3 uDepthHard, uDepthSoft;
 uniform bool uFog;
 uniform vec2 uFogRange;
 out vec4 fragColor;
@@ -51,7 +55,8 @@ ${MATERIAL_DETAIL}
 
 void main() {
     float fogFade=uFog?1.0-smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w):1.0;
-    vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,uDepth*vDepthScale*sqrt(vStrength));
+    float depth=vMaterial<3?uDepthHard[vMaterial]:uDepthSoft[vMaterial-3];
+    vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,depth*vDepthScale*sqrt(vStrength));
     float change=materialDetail(uTerrain,vUv,shifted,vBounds,vPosition,uLightDir)*uRelief*sqrt(vStrength)*fogFade;
     fragColor=reliefComposite(uTerrain,vUv,mix(vUv,shifted,fogFade),vBounds,change);
 }`;
@@ -71,15 +76,17 @@ function matches(raw) {
     return (materials.test(name)||roads.test(name))&&!excluded.test(name);
 }
 
-export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},layers=new Map()) {
+export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},layers=new Map(),usedMaterials=new Set()) {
     const {width,height,cellTexture,cellHeights,cellAtlas,textureNames}=map;
     if (!cellTexture||!cellHeights||!cellAtlas||!textureNames) return [];
     const eligible=textureNames.map(name=>{
         const role=catalog[materialKey(name)]?.[0];
-        if(role==='flat')return null;
-        if(role)return [role==='paving'?road:natural,materialDepthScale(role)];
-        if(!matches(name))return null;
-        return roads.test(textureName(name))?[road,1]:[natural,materialDepthScale()];
+        if(role==='flat'||(!role&&!matches(name)))return null;
+        const label=textureName(name);
+        const kind=parallaxRoles.includes(role)?role
+            :roads.test(label)?'paving':/(rock|boulder|바위|암석|절벽)/i.test(label)?'rock':'ground';
+        const scale=materialDepthScale(role??(kind==='paving'?'paving':undefined));
+        return [kind==='paving'?road:natural,scale,parallaxRoles.indexOf(kind)];
     });
     const cols=Math.max(1,Math.round(Math.sqrt(textureNames.length)));
     const rows=Math.max(1,Math.ceil(Math.sqrt(textureNames.length)));
@@ -93,9 +100,10 @@ export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},l
             const i=x+z*width;
             const material=eligible[cellTexture[i]];
             if (!material?.[0]) continue;
-            const [tileStrength,depthScale]=material;
+            const [tileStrength,depthScale,materialIndex]=material;
             const dist=Math.hypot(x-cx,z-cz);
             if (dist>=reach||out.length>=850000) continue;
+            usedMaterials.add(materialIndex);
             const strength=tileStrength*(1-clamp(0,1,(dist-11)/5));
             const k=i*8;
             const u=[cellAtlas[k],cellAtlas[k+2],cellAtlas[k+4],cellAtlas[k+6]];
@@ -107,7 +115,7 @@ export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},l
             const bounds=[px/atlasWidth,py/atlasHeight,(px+256)/atlasWidth,(py+256)/atlasHeight];
             for (const corner of [0,1,3,3,2,0]) {
                 out.push((x+(corner&1))*2,cellHeights[i*4+corner],(z+(corner>>1))*2,
-                    u[corner],v[corner],strength,...bounds,layers.get(cellTexture[i])??-1,depthScale);
+                    u[corner],v[corner],strength,...bounds,layers.get(cellTexture[i])??-1,depthScale,materialIndex);
             }
         }
     }
@@ -118,13 +126,14 @@ export default function init(settings,api) {
     const natural=clamp(0,1,Number(settings?.terrain_strength??settings?.strength??46)/100);
     const road=clamp(0,1,Number(settings?.road_strength??settings?.strength??46)/100);
     const structure=clamp(0,1,Number(settings?.building_strength??42)/100);
-    const getDepth=parallaxControl(settings?.surface_depth,api);
+    const depths=parallaxControl(settings?.surface_depth,api);
     const props=clamp(0,1,Number(settings?.prop_strength??35)/100);
     if (!(natural||road||structure||props)) return;
-    const buildings=structure||props?buildingLayer(structure,props,getDepth):null;
+    const buildings=structure||props?buildingLayer(structure,props,depths):null;
     let map,program,buffer,vao,count=0,lastX,lastZ;
     let skyDirection=null,catalog={},generation=0,pendingAtlas=[],heightAtlas=null;
-    const layers=new Map();
+    const layers=new Map(),usedMaterials=new Set();
+    const hardDepths=depths.subarray(0,3),softDepths=depths.subarray(3);
     const capture=createSurfaceCapture();
     const receiveLight=event=>{skyDirection=event.detail??null;};
     api.graphics.hook({
@@ -158,10 +167,10 @@ export default function init(settings,api) {
                 vao=gl.createVertexArray();
                 gl.bindVertexArray(vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-                for(const [name,size,offset] of [['aPosition',3,0],['aUv',2,12],['aStrength',1,20],['aBounds',4,24],['aHeightLayer',1,40],['aDepthScale',1,44]]) {
+                for(const [name,size,offset] of [['aPosition',3,0],['aUv',2,12],['aStrength',1,20],['aBounds',4,24],['aHeightLayer',1,40],['aDepthScale',1,44],['aMaterial',1,48]]) {
                     const at=program.attribute[name];
                     gl.enableVertexAttribArray(at);
-                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,48,offset);
+                    gl.vertexAttribPointer(at,size,gl.FLOAT,false,52,offset);
                 }
                 gl.bindVertexArray(oldVao);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
@@ -188,8 +197,9 @@ export default function init(settings,api) {
             const x=Math.floor(player[0]/8)*8+4,z=Math.floor(player[1]/8)*8+4;
             if (x!==lastX||z!==lastZ) {
                 lastX=x;lastZ=z;
-                const vertices=nearbySurfaces(map,x,z,natural,road,catalog,layers);
-                count=vertices.length/12;
+                usedMaterials.clear();
+                const vertices=nearbySurfaces(map,x,z,natural,road,catalog,layers,usedMaterials);
+                count=vertices.length/13;
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
                 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
                 gl.bindBuffer(gl.ARRAY_BUFFER,oldBuffer);
@@ -199,8 +209,7 @@ export default function init(settings,api) {
             const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),depth=gl.isEnabled(gl.DEPTH_TEST);
             const depthMask=gl.getParameter(gl.DEPTH_WRITEMASK);
             const blendModes=[gl.BLEND_SRC_RGB,gl.BLEND_DST_RGB,gl.BLEND_SRC_ALPHA,gl.BLEND_DST_ALPHA].map(n=>gl.getParameter(n));
-            const surfaceDepth=getDepth();
-            const scene=surfaceDepth>0?capture.take(gl):null;
+            const scene=[...usedMaterials].some(index=>depths[index]>0)?capture.take(gl):null;
             gl.useProgram(program);
             gl.bindVertexArray(vao);
             if(scene)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
@@ -220,7 +229,8 @@ export default function init(settings,api) {
             gl.uniformMatrix4fv(u.uView,false,modelView);
             gl.uniformMatrix4fv(u.uProjection,false,projection);
             gl.uniform1f(u.uRelief,1.0);
-            gl.uniform1f(u.uDepth,surfaceDepth);
+            gl.uniform3fv(u.uDepthHard,hardDepths);
+            gl.uniform3fv(u.uDepthSoft,softDepths);
             gl.uniform3fv(u.uLightDir,materialLight(skyDirection,ctx.light?.direction));
             gl.uniform3fv(u.uEye,materialEye(modelView));
             gl.uniform1i(u.uFog,Boolean(fog?.use&&fog.exist));

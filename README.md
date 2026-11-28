@@ -34,19 +34,24 @@ original GRF. The optional third field in a catalog entry scales depth for
 the surface. A `flat` entry skips the relief pass for effects, glass and
 other material that should appear flat.
 
-In game, press Escape and choose **Textures+** to adjust **Parallax strength**.
-Changes appear while you drag, and the game remembers the value. At 0%,
-parallax is off and the independent relief shading settings still apply.
+In game, open **Escape → Graphics Enhanced → Textures+**. Adjust buildings,
+roads and paving, rocks, plants, props, and natural ground separately. The
+sliders apply as you drag and are saved independently. An existing global
+setting supplies the initial value for each category. At 0%, the category
+keeps its relief shading and draws without parallax displacement.
 
-![Textures+ parallax slider and Escape menu button in Payon](docs/images/textures-plus-in-game.png)
- Paving
-gets the full depth setting. Rock and buildings get a slightly lower
-setting, with progressively shallower relief on props, natural ground,
-and foliage. The GRF texture pack includes water and backdrop textures
-without height maps.
+![Graphics Enhanced with the Textures+ tab open in Prontera](docs/images/graphics-enhanced-textures-plus-in-game.png)
 
 These maps change how depth reads within a surface. The original geometry
 continues to define silhouettes, collision, and cast shadows. Use a denser
 replacement mesh for features that must protrude past an edge. Generated
 height maps are editable starting points. Verify that highs and lows match
 the depicted material before using them on a large scale.
+
+## Graphics Enhanced tabs
+
+A local graphics plugin can bundle `client/graphics-enhanced.js` and the three
+`esc_graphics_enhanced_*.bmp` images under `data/texture/ui`. Call
+`graphicsTab(api, stableId, title)` during client initialization and mount
+the controls in the returned panel. The first active plugin creates the
+window and Escape entry. Other plugins add tabs to that window.

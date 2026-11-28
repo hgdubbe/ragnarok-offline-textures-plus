@@ -1,3 +1,4 @@
+import { parallaxRoles } from './parallax-control.js';
 import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
 import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
 import { decodeTga } from './tga.js';
@@ -90,7 +91,7 @@ export function geometry(compiled,matrix) {
     return result;
 }
 
-export function buildingLayer(buildingStrength,propStrength,getDepth) {
+export function buildingLayer(buildingStrength,propStrength,depths) {
     let map,models=[],chunks=[],request=0,lastSector='',pending=null,glProgram,vao;
     const modelCache=new Map(), images=new Map(), gpuTextures=new Map(), gpuHeights=new Map();
     let materials={};
@@ -124,12 +125,12 @@ export function buildingLayer(buildingStrength,propStrength,getDepth) {
             if(!strength&&!Object.keys(materials).length)return null;
             const entry=await loadModel(object.file);
             if(!entry)return null;
-            return {entry,strength,kind,matrix:instanceMatrix(entry.model,object,current.width,current.height)};
+            return {entry,strength,kind,modelName:nameOf(object.file),matrix:instanceMatrix(entry.model,object,current.width,current.height)};
         }));
         if(token!==request)return;
         for(const pair of resolved){
             if(!pair)continue;
-            const {entry,matrix,strength,kind}=pair;
+            const {entry,matrix,strength,kind,modelName}=pair;
             for(const mesh of entry.compiled.meshes){
                 const texture=entry.model.textures[mesh.texture];
                 if(!texture)continue;
@@ -141,9 +142,12 @@ export function buildingLayer(buildingStrength,propStrength,getDepth) {
                 const level=role==='flora'?Math.min(propStrength,.30)
                     :role==='building'?buildingStrength:entryMaterial?propStrength:strength;
                 if(!level)continue;
-                const key=texture+'\u0001'+level;
+                const kindForDepth=parallaxRoles.includes(role)?role:kind==='building'?kind
+                    :/(rock|boulder|바위|암석|돌덩)/i.test(label+' '+modelName)?'rock':'prop';
+                const materialIndex=parallaxRoles.indexOf(kindForDepth);
+                const key=texture+'\u0001'+level+'\u0001'+materialIndex;
                 let record=batches.get(key);
-                if(!record){record={name:texture,vertices:[],strength:level,entryMaterial};batches.set(key,record);}
+                if(!record){record={name:texture,vertices:[],strength:level,entryMaterial,materialIndex};batches.set(key,record);}
                 const target=record.vertices;
                 if(target.length>=360000)continue;
                 for(const num of geometry(mesh.data,matrix))target.push(num);
@@ -191,7 +195,7 @@ export function buildingLayer(buildingStrength,propStrength,getDepth) {
             gl.activeTexture(gl.TEXTURE0);
             if(pending){
                 clearBuffers(gl);
-                for(const {name,vertices,img,strength,height,entryMaterial} of pending){
+                for(const {name,vertices,img,strength,height,entryMaterial,materialIndex} of pending){
                     if(!gpuTextures.has(name)){
                         const texture=gl.createTexture();
                         gpuTextures.set(name,texture);
@@ -222,14 +226,13 @@ export function buildingLayer(buildingStrength,propStrength,getDepth) {
                     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
                     const role=entryMaterial?.[0];
                     const hardSurface=Boolean(height)&&['building','rock','paving'].includes(role);
-                    chunks.push({buffer,size:vertices.length/5,strength,hardSurface,
+                    chunks.push({buffer,size:vertices.length/5,strength,hardSurface,materialIndex,
                         depthScale:materialDepthScale(role)*(hardSurface?2:1)*(entryMaterial?.[2]??1),
                         texture:gpuTextures.get(name),height:gpuHeights.get(name)});
                 }
                 pending=null;
             }
-            const depthAmount=getDepth();
-            const scene=depthAmount>0?capture.take(gl):null;
+            const scene=chunks.some(c=>depths[c.materialIndex]>0&&c.depthScale>0)?capture.take(gl):null;
             gl.bindVertexArray(vao);
             gl.useProgram(glProgram);
             if(scene)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
@@ -248,7 +251,7 @@ export function buildingLayer(buildingStrength,propStrength,getDepth) {
             const restoreScene=bindSurfaceCapture(gl,glProgram,u,scene,chunks[0]?.texture??null);
             for(const c of chunks){
                 gl.uniform1f(u.uRelief,Math.sqrt(c.strength));
-                gl.uniform1f(u.uDepth,depthAmount*c.depthScale*Math.sqrt(c.strength));
+                gl.uniform1f(u.uDepth,depths[c.materialIndex]*c.depthScale*Math.sqrt(c.strength));
                 gl.activeTexture(gl.TEXTURE1);
                 gl.bindTexture(gl.TEXTURE_2D,c.height??c.texture);
                 gl.uniform1i(u.uHasHeight,Boolean(c.height));
