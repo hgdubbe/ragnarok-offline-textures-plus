@@ -1,6 +1,6 @@
 # Textures+ contributor and agent instructions
 
-Textures+ is a standalone Ragnarok Offline graphics mod. Make changes in this repository through the mod API. For installation, staging and rollback, use [docs/INSTALL-AGENT.md](docs/INSTALL-AGENT.md).
+Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief and parallax controls. The client mod can run on stock resources. The full install uses both Textures+ GRFs alongside the original resource archive. Make changes in this repository through the mod API. For installation, staging and rollback, use [docs/INSTALL-AGENT.md](docs/INSTALL-AGENT.md).
 
 ## Project and delivery
 
@@ -22,6 +22,13 @@ Textures+ is a standalone Ragnarok Offline graphics mod. Make changes in this re
 | Existing scene-color capture used by the compositing pass | `client/surface-capture.js` |
 | Launcher defaults and mod requirements | `mod.json` |
 
+## Art and archive changes
+
+- Follow [docs/ASSET-PACK.md](docs/ASSET-PACK.md) for source locations, archive order, inventory, and native verification.
+- Keep the sprite image and animation pair together. Preserve palette aliases, frame alignment, and the original sprite style. Rebuild from the verified source artwork when regenerating sprites.
+- Change a bad world texture at its game asset path. Check the base art with parallax disabled to distinguish texture defects from shading. For cutouts, verify the transparency mask and the color at the opaque edge. Regenerate the matching height map when its color image changes materially.
+- Verify both archive parts against the loose files and keep the original `data.grf` configured. Publish the two pack parts and checksums in the linked Forgejo package. Keep archive binaries out of Git history.
+
 ## Compatibility rules
 
 - Textures+ can be the only enabled graphics mod, or a peer loaded before or after it can create Graphics Enhanced. Preserve one Escape entry, one window, and one tab per participating mod. Keep the shared `Symbol.for('ragnarok.graphics-enhanced.tabs.v1')` key, `graphicsTab(api, id, title)` contract, window ID, and button asset names compatible with independent copies in other mods. Each peer ships its own copy and assets. The tab ID for Textures+ is `textures-plus`.
@@ -36,4 +43,4 @@ Textures+ is a standalone Ragnarok Offline graphics mod. Make changes in this re
 2. Playtest the normal entry point in the actual Ragnarok Offline desktop app. Keep the test profile, ports and window isolated from the player's session. Open **Esc → Graphics Enhanced → Textures+** and check the affected controls. Test stock resources and the optional texture pack if your change touches either path.
 3. When changing a category, hold the others still. Check 0%, a midrange value and 100%, then relaunch to verify persistence. Use a wall in Prontera and representative ground or models for the categories you touch. For menu changes, test Textures+ alone and after a second suite plugin creates the window. Label a test-only peer in the evidence.
 4. Capture original in-game screenshots with the CRT filter off. For a visual comparison, hold the map, player position, zoom, camera angle, lighting and texture pack fixed and vary only the relevant slider. Record the map and setup. Put selected images in `docs/images` and link them from the README.
-5. Build the install ZIP from the intended commit using the [agent runbook](docs/INSTALL-AGENT.md). Playtest an extracted copy. Publish the ZIP and its SHA-256 in a versioned release. Confirm the remote branch/tag and re-download the asset to validate its digest before reporting it delivered.
+5. Build the install ZIP from the intended commit using the [agent runbook](docs/INSTALL-AGENT.md). Playtest an extracted copy. Publish the ZIP and its SHA-256 in a versioned release. Link both GRFs and their hashes from that release. Confirm the remote branch/tag and re-download the asset to validate its digest before reporting it delivered.
