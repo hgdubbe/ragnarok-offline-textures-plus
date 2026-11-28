@@ -8,7 +8,7 @@ Confirm the user's actual Ragnarok Offline install and selected profile. The sta
 
 ## Stage and install
 
-1. Download the [release ZIP](https://git.miniserver.home.arpa/hen/ragnarok-offline-terrain-relief/releases/tag/v1.3.0) with account access to the private Forgejo repo. Compare its SHA-256 with the release checksum. Extract to a staging directory outside the active profile.
+1. Download the [release ZIP](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.0) with account access to the private Forgejo repo. Compare its SHA-256 with the release checksum. Extract to a staging directory outside the active profile.
 2. Verify the ZIP contains one `Textures+` directory. Confirm `mod.json` has `"name": "Textures+"` and the expected version. Confirm `client/index.js`, `client/graphics-enhanced.js` and the three `data/texture/ui/esc_graphics_enhanced_*.bmp` files are present.
 3. Prefer a staged playtest before installing to the normal profile. To upgrade, keep a dated backup outside `state\mods`. Rename or move the previous `Textures+` folder to that backup, then install the staged directory as `state\mods\Textures+`. Check the final layout is `state\mods\Textures+\mod.json`. A previous `terrain-relief` install should be backed up outside the mod directory to avoid loading two relief implementations. Preserve other mods.
 4. On first install, open the launcher's **Settings → Mods**, enable **Textures+**, and choose **Apply**. Preserve the user's current enabled state on updates. Changes take effect on launch or after Apply has rebuilt the client assets. If the player's game is open, leave it alone and arrange verification in an isolated profile.

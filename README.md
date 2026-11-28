@@ -20,7 +20,7 @@ recessed. It works with the game's existing terrain and models.
 ## Install
 
 1. Use **Ragnarok Offline 1.8.5 or later** with your usual game resources configured.
-2. Download **Textures-Plus-1.3.0.zip** from the [Miniserver release](https://git.miniserver.home.arpa/hen/ragnarok-offline-terrain-relief/releases/tag/v1.3.0).
+2. Download **Textures-Plus-1.3.0.zip** from the [Miniserver release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.0).
 3. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, open that profile's `state\mods` folder.
 4. Extract the ZIP into `mods`. The final path must be `mods\Textures+\mod.json`, with `client` and `data` beside the manifest.
 5. Open Ragnarok Offline **Settings**, enable **Textures+** under **Mods**, and choose **Apply**. Reopen the game if it was already open.
