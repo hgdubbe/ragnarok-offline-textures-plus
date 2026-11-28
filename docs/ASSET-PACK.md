@@ -2,7 +2,7 @@
 
 Textures+ 1.3.0 ships its 7.62 GiB art pack as two GRFs in the repository's
 linked [Forgejo package](https://git.miniserver.home.arpa/hen/-/packages/generic/textures-plus-assets/1.3.0).
-The [release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.1)
+The [release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1)
 links both files and the checksums. The small ZIP installs the client controls.
 
 ## Contents and source

@@ -17,7 +17,7 @@ mods that support the menu appear as tabs in the same window.
 
 ## Install the full overhaul
 
-1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
+1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
 2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
 3. Extract the controls ZIP into `mods`. The final path is `mods\Textures+\mod.json`, with `client`, `data`, and `settings` beside the manifest.
 4. Place both GRFs beside your original `data.grf`. In the Ragnarok Offline **Client Resources** setup, select the files below. Keep a note of your old selections for rollback.
