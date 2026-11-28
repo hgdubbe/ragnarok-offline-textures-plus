@@ -2,7 +2,7 @@
 
 Textures+ 1.3.0 ships its 7.62 GiB art pack as two GRFs in the repository's
 linked [Forgejo package](https://git.miniserver.home.arpa/hen/-/packages/generic/textures-plus-assets/1.3.0).
-The [release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.0)
+The [release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.1)
 links both files and the checksums. The small ZIP installs the client controls.
 
 ## Contents and source
@@ -43,5 +43,5 @@ confirm precedence. Check the native asset server returns the packed
 material index, a replacement world texture, and a rebuilt sprite/animation
 pair. In game, verify one outdoor terrain and one architecture scene plus
 the appearance of an animated actor. The **Textures+** tab should expose six
-independent sliders on the complete install. See the
+independent parallax sliders and four relief shading controls on the complete install. See the
 [agent installation runbook](INSTALL-AGENT.md).

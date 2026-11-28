@@ -13,14 +13,14 @@ Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief 
 
 | Area | Entry point |
 | --- | --- |
-| Six live parallax controls and saved values | `client/parallax-control.js` |
+| In-game relief and parallax controls and saved values | `client/parallax-control.js` |
 | Optional shared Escape menu and tabs | `client/graphics-enhanced.js` and the three `data/texture/ui/esc_graphics_enhanced_*.bmp` assets |
 | Ground material classification, geometry and render pass | `client/index.js` |
 | Placed model batches and render pass | `client/buildings.js` |
 | Material catalogs and height image loading | `client/height-library.js` |
 | Parallax and shading math, light direction | `client/lighting.js` |
 | Existing scene-color capture used by the compositing pass | `client/surface-capture.js` |
-| Launcher defaults and mod requirements | `mod.json` |
+| Legacy launcher values, in-game settings link, and mod requirements | `mod.json` |
 
 ## Art and archive changes
 
@@ -32,7 +32,10 @@ Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief 
 ## Compatibility rules
 
 - Textures+ can be the only enabled graphics mod, or a peer loaded before or after it can create Graphics Enhanced. Preserve one Escape entry, one window, and one tab per participating mod. Keep the shared `Symbol.for('ragnarok.graphics-enhanced.tabs.v1')` key, `graphicsTab(api, id, title)` contract, window ID, and button asset names compatible with independent copies in other mods. Each peer ships its own copy and assets. The tab ID for Textures+ is `textures-plus`.
-- Preserve the legacy `surface_depth` fallback and the independent `parallax_by_material` preference. Partial saved preferences fall back to the previous global value. Keep the six category keys and the terrain upload order consistent. At zero, displacement stops for that material and relief shading still follows the launcher settings.
+- Keep `settingsPage` pointing to the launcher help page so legacy numeric
+  settings still reach the plugin without a second editor. Preserve the
+  `relief_strength` preference, legacy `surface_depth` fallback, and
+  independent `parallax_by_material` preference. Partial saved preferences fall back to the previous global value. Keep the six category keys and the terrain upload order consistent. At zero, displacement stops for that material and relief shading still follows the launcher settings.
 - Both terrain and placed models use catalog tags `building`, `paving`, `rock`, `flora`, `prop` and `ground`. Use `materialKey` for paths from game assets. Keep `flat` for surfaces that should skip the relief pass.
 - Catalog entries are `[category, heightFilename, optionalDepthScale]`. Height images are 128 × 128 grayscale PNGs. Light pixels are raised and dark pixels recessed. Give a changed height image a new content-derived filename matching the loader pattern. Keep the base art's UV layout and cutouts. Prefer hand-checked height maps for surfaces such as brick, where color alone is a poor guide to depth.
 - The packed `index.json` supplies broad coverage, `stock-world.json` adds optional stock mappings, and the included `stock-buildings.json` supplies authored overrides. Catalogs merge in that order, with later entries winning. Keep stock-resource operation available. The runtime falls back to base texture height where supported and uses the game's light direction when Living Light is absent.

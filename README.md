@@ -17,9 +17,9 @@ mods that support the menu appear as tabs in the same window.
 
 ## Install the full overhaul
 
-1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.0). The two GRFs total about **7.62 GiB**.
+1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
 2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
-3. Extract the controls ZIP into `mods`. The final path is `mods\Textures+\mod.json`, with `client` and `data` beside the manifest.
+3. Extract the controls ZIP into `mods`. The final path is `mods\Textures+\mod.json`, with `client`, `data`, and `settings` beside the manifest.
 4. Place both GRFs beside your original `data.grf`. In the Ragnarok Offline **Client Resources** setup, select the files below. Keep a note of your old selections for rollback.
 5. In **Settings → Mods**, enable **Textures+** and choose **Apply**. Reopen the game to load the archives. In game, press **Esc → Graphics Enhanced → Textures+**.
 
@@ -41,7 +41,7 @@ replacing it. To revert the art, restore the previous archive selections in
 Client Resources and relaunch. Use **Settings → Mods** to switch the relief
 and parallax controls off.
 
-**Installing from Git?** Copy `client`, `data`, `mod.json`, and `LICENSE` into
+**Installing from Git?** Copy `client`, `data`, `settings`, `mod.json`, and `LICENSE` into
 `state\mods\Textures+` and mount the two asset archives as shown above. Agents
 should follow the [installation and verification runbook](docs/INSTALL-AGENT.md).
 
@@ -65,13 +65,20 @@ mortar and the edges of the stones.
 | --- | --- |
 | ![Prontera wall with parallax off](docs/images/prontera-buildings-off.png) | ![The same wall with Buildings parallax at 100%](docs/images/prontera-buildings-on.png) |
 
-![Graphics Enhanced open in Prontera with separate sliders for six material categories](docs/images/graphics-enhanced-controls.png)
+![Textures+ relief shading sliders open in Prontera](docs/images/textures-plus-relief.png)
 
 ## Controls
 
-The six sliders apply as you drag and save independently when you release
-them. Your previous global parallax value supplies the initial setting for
-each category.
+In **Esc → Graphics Enhanced → Textures+**, open **Relief shading** or
+**Parallax strength**. Both groups update as you drag and save on release.
+
+**Relief shading** has four sliders for Natural terrain, Roads and paving,
+Buildings, and Rocks and props. At 0%, the relief pass is off for that group,
+including its parallax. Existing launcher values carry over. The launcher
+still enables or disables the mod.
+
+**Parallax strength** controls displacement separately for these six material
+categories. Your previous global parallax value supplies their initial values.
 
 | Control | What it adjusts |
 | --- | --- |
@@ -85,9 +92,7 @@ each category.
 **For deeper walls and flatter ground**, raise Buildings and set Natural
 ground to **0%**. Set Roads and paving to **0%** if you want the streets
 flat too. At 0%, the category keeps its relief shading and loses parallax
-displacement. The launcher's **Mods** panel has separate shading controls.
-A shading strength of zero switches off that category's relief pass.
-Silhouettes, collision, and cast shadows follow the original geometry.
+displacement. Silhouettes, collision, and cast shadows follow the original geometry.
 
 ## Development
 

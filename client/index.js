@@ -1,4 +1,4 @@
-import { parallaxControl, parallaxRoles } from './parallax-control.js';
+import { textureControls, parallaxRoles } from './parallax-control.js';
 import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
 import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
 import { buildingLayer } from './buildings.js';
@@ -44,7 +44,7 @@ flat in float vDepthScale;
 flat in int vMaterial;
 uniform highp sampler2DArray uHeightAtlas;
 uniform sampler2D uTerrain;
-uniform float uRelief;
+uniform vec2 uReliefStrength;
 uniform vec3 uLightDir, uEye;
 uniform vec3 uDepthHard, uDepthSoft;
 uniform bool uFog;
@@ -55,9 +55,11 @@ ${MATERIAL_DETAIL}
 
 void main() {
     float fogFade=uFog?1.0-smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w):1.0;
+    float strength=vStrength*uReliefStrength[vMaterial==1?1:0];
+    if(strength<=0.0)discard;
     float depth=vMaterial<3?uDepthHard[vMaterial]:uDepthSoft[vMaterial-3];
-    vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,depth*vDepthScale*sqrt(vStrength));
-    float change=materialDetail(uTerrain,vUv,shifted,vBounds,vPosition,uLightDir)*uRelief*sqrt(vStrength)*fogFade;
+    vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,depth*vDepthScale*sqrt(strength));
+    float change=materialDetail(uTerrain,vUv,shifted,vBounds,vPosition,uLightDir)*sqrt(strength)*fogFade;
     fragColor=reliefComposite(uTerrain,vUv,mix(vUv,shifted,fogFade),vBounds,change);
 }`;
 
@@ -123,13 +125,8 @@ export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},l
 }
 
 export default function init(settings,api) {
-    const natural=clamp(0,1,Number(settings?.terrain_strength??settings?.strength??46)/100);
-    const road=clamp(0,1,Number(settings?.road_strength??settings?.strength??46)/100);
-    const structure=clamp(0,1,Number(settings?.building_strength??42)/100);
-    const depths=parallaxControl(settings?.surface_depth,api);
-    const props=clamp(0,1,Number(settings?.prop_strength??35)/100);
-    if (!(natural||road||structure||props)) return;
-    const buildings=structure||props?buildingLayer(structure,props,depths):null;
+    const {relief,depths}=textureControls(settings,api);
+    const buildings=buildingLayer(relief,depths);
     let map,program,buffer,vao,count=0,lastX,lastZ;
     let skyDirection=null,catalog={},generation=0,pendingAtlas=[],heightAtlas=null;
     const layers=new Map(),usedMaterials=new Set();
@@ -141,7 +138,7 @@ export default function init(settings,api) {
         init(gl,current){
             map=current;lastX=lastZ=undefined;
             globalThis.addEventListener(LIGHT_EVENT,receiveLight);
-            buildings?.init(current);
+            buildings.init(current);
             const currentGeneration=++generation;
             void materialCatalog().then(async index=>{
                 if(currentGeneration!==generation)return;
@@ -154,8 +151,8 @@ export default function init(settings,api) {
             });
         },
         render(stage,ctx) {
-            if (stage==='models') {buildings?.render(ctx,skyDirection);return;}
-            if ((!natural&&!road)||stage!=='ground'||!map||!ctx.player||!ctx.gl.createVertexArray) return;
+            if (stage==='models') {buildings.render(ctx,skyDirection);return;}
+            if ((!relief.natural&&!relief.road)||stage!=='ground'||!map||!ctx.player||!ctx.gl.createVertexArray) return;
             const {gl,player,modelView,projection,fog}=ctx;
             const textures=map.groundTextures?.();
             if (!textures?.atlas) return;
@@ -198,7 +195,7 @@ export default function init(settings,api) {
             if (x!==lastX||z!==lastZ) {
                 lastX=x;lastZ=z;
                 usedMaterials.clear();
-                const vertices=nearbySurfaces(map,x,z,natural,road,catalog,layers,usedMaterials);
+                const vertices=nearbySurfaces(map,x,z,1,1,catalog,layers,usedMaterials);
                 count=vertices.length/13;
                 gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
                 gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
@@ -209,7 +206,7 @@ export default function init(settings,api) {
             const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),depth=gl.isEnabled(gl.DEPTH_TEST);
             const depthMask=gl.getParameter(gl.DEPTH_WRITEMASK);
             const blendModes=[gl.BLEND_SRC_RGB,gl.BLEND_DST_RGB,gl.BLEND_SRC_ALPHA,gl.BLEND_DST_ALPHA].map(n=>gl.getParameter(n));
-            const scene=[...usedMaterials].some(index=>depths[index]>0)?capture.take(gl):null;
+            const scene=[...usedMaterials].some(index=>depths[index]>0&&(index===1?relief.road:relief.natural)>0)?capture.take(gl):null;
             gl.useProgram(program);
             gl.bindVertexArray(vao);
             if(scene)gl.disable(gl.BLEND);else gl.enable(gl.BLEND);
@@ -228,7 +225,7 @@ export default function init(settings,api) {
             gl.uniform1i(u.uHeightAtlas,1);
             gl.uniformMatrix4fv(u.uView,false,modelView);
             gl.uniformMatrix4fv(u.uProjection,false,projection);
-            gl.uniform1f(u.uRelief,1.0);
+            gl.uniform2f(u.uReliefStrength,relief.natural,relief.road);
             gl.uniform3fv(u.uDepthHard,hardDepths);
             gl.uniform3fv(u.uDepthSoft,softDepths);
             gl.uniform3fv(u.uLightDir,materialLight(skyDirection,ctx.light?.direction));
@@ -257,7 +254,7 @@ export default function init(settings,api) {
             catalog={};layers.clear();pendingAtlas=null;
             if(heightAtlas)gl.deleteTexture(heightAtlas);
             heightAtlas=null;
-            buildings?.free(gl);
+            buildings.free(gl);
             capture.free(gl);
             if (vao) gl.deleteVertexArray(vao);
             if (buffer) gl.deleteBuffer(buffer);
