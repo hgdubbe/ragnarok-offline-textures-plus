@@ -1,5 +1,7 @@
 # Textures+
 
+**Mod browser and install folder:** `eG-Textures+`. If upgrading from `Textures+`, remove that old folder from the active mods directory before installing.
+
 Textures+ is the world texture and sprite overhaul for Ragnarok Offline. The
 full install combines the two asset archives with the in-game relief and
 parallax controls.
@@ -19,9 +21,9 @@ mods that support the menu appear as tabs in the same window.
 
 1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
 2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
-3. Extract the controls ZIP into `mods`. The final path is `mods\Textures+\mod.json`, with `client`, `data`, and `settings` beside the manifest.
+3. Use the current source package, or rename both the top-level folder and `mod.json` name of the older release ZIP to `eG-Textures+` before extracting into `mods`. The final path is `mods\eG-Textures+\mod.json`, with `client`, `data`, and `settings` beside the manifest.
 4. Place both GRFs beside your original `data.grf`. In the Ragnarok Offline **Client Resources** setup, select the files below. Keep a note of your old selections for rollback.
-5. In **Settings → Mods**, enable **Textures+** and choose **Apply**. Reopen the game to load the archives. In game, press **Esc → Graphics Enhanced → Textures+**.
+5. In **Settings → Mods**, enable **eG-Textures+** and choose **Apply**. Reopen the game to load the archives. In game, press **Esc → Graphics Enhanced → Textures+**.
 
 | Client Resources field | Select this file |
 | --- | --- |
@@ -35,14 +37,14 @@ to verify both downloads. The controls ZIP can also be installed by itself
 for supported relief on the original art. The two GRFs add the world and
 sprite upgrades.
 
-**Update or roll back.** Keep the installed folder named `Textures+` to
+**Update or roll back.** Keep the installed folder named `eG-Textures+` to
 preserve saved settings. Back up the old folder outside `mods` before
 replacing it. To revert the art, restore the previous archive selections in
 Client Resources and relaunch. Use **Settings → Mods** to switch the relief
 and parallax controls off.
 
 **Installing from Git?** Copy `client`, `data`, `settings`, `mod.json`, and `LICENSE` into
-`state\mods\Textures+` and mount the two asset archives as shown above. Agents
+`state\mods\eG-Textures+` and mount the two asset archives as shown above. Agents
 should follow the [installation and verification runbook](docs/INSTALL-AGENT.md).
 
 ## In-game showcase
