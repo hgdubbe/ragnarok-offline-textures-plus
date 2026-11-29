@@ -33,27 +33,6 @@ Paving and surface detail at several gameplay zoom levels, with the Textures+ co
 
 *The GIF cycles through captured screenshots; it is not gameplay video.*
 
-
-**World textures.** Grass, soil, and the repaired path on Prontera Field.
-
-![Upscaled terrain and repaired dirt path on Prontera Field](docs/images/world-textures-in-game.png)
-
-**2× sprites.** The previous 2× pass is on the left. The final rebuild from
-the original art is on the right, with a player, Poring, wolf, and archer.
-The monsters are in different animation frames in the two captures.
-
-![Ragnarok Offline showing the previous 2× sprites beside the final original-derived 2× rebuild](docs/images/sprite-rebuild-in-game.png)
-
-**Buildings parallax.** Prontera, 217 / 225. Both views use the same camera,
-art pack, and relief shading. Only Buildings parallax changes. Look at the
-mortar and the edges of the stones.
-
-| Buildings at 0% | Buildings at 100% |
-| --- | --- |
-| ![Prontera wall with parallax off](docs/images/prontera-buildings-off.png) | ![The same wall with Buildings parallax at 100%](docs/images/prontera-buildings-on.png) |
-
-![Textures+ relief shading sliders open in Prontera](docs/images/textures-plus-relief.png)
-
 ## Requirements
 
 Ragnarok Offline **1.8.5 or later**. Renewal and Pre-Renewal. The full overhaul needs the two GRFs described in [Asset pack](docs/ASSET-PACK.md). The controls can also run on stock resources.
