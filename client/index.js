@@ -62,6 +62,9 @@ void main() {
     float depth=vMaterial<3?uDepthHard[vMaterial]:uDepthSoft[vMaterial-3];
     vec2 shifted=materialParallax(uTerrain,vUv,vBounds,vPosition,uEye,depth*vDepthScale*sqrt(strength));
     float change=materialDetail(uTerrain,vUv,shifted,vBounds,vPosition,uLightDir)*sqrt(strength)*fogFade;
+    // The artwork already carries highlights and shadows. Soften the added
+    // shading without changing the displacement calculation.
+    change*=.45;
     fragColor=reliefComposite(uTerrain,vUv,mix(vUv,shifted,fogFade),vBounds,change);
 }`;
 
@@ -181,11 +184,22 @@ export default function init(settings,api) {
                 const previous=gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY);
                 heightAtlas=gl.createTexture();
                 gl.bindTexture(gl.TEXTURE_2D_ARRAY,heightAtlas);
-                gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.RGBA8,128,128,Math.max(1,pendingAtlas.length));
-                for(const [layer,[index,image]] of pendingAtlas.entries()){
-                    if(image.width!==128||image.height!==128)continue;
-                    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,128,128,1,gl.RGBA,gl.UNSIGNED_BYTE,image);
-                    layers.set(index,layer);
+                const supported=pendingAtlas.filter(([,image])=>image.width===image.height&&[128,256,512].includes(image.width));
+                const size=Math.max(128,...supported.map(([,image])=>image.width));
+                gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R8,size,size,Math.max(1,supported.length));
+                if(supported.length){
+                    const canvas=document.createElement('canvas');
+                    canvas.width=canvas.height=size;
+                    const staging=canvas.getContext('2d',{willReadFrequently:true});
+                    const channel=new Uint8Array(size*size);
+                    for(const [layer,[index,image]] of supported.entries()){
+                        staging.clearRect(0,0,size,size);
+                        staging.drawImage(image,0,0,size,size);
+                        const rgba=staging.getImageData(0,0,size,size).data;
+                        for(let i=0;i<channel.length;i++)channel[i]=rgba[4*i];
+                        gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,layer,size,size,1,gl.RED,gl.UNSIGNED_BYTE,channel);
+                        layers.set(index,layer);
+                    }
                 }
                 gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);

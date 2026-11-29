@@ -27,8 +27,8 @@ async function loadCatalog(name){
 
 let catalogRequest;
 export function materialCatalog(){
-    catalogRequest??=Promise.all([loadCatalog('index.json'),loadCatalog('stock-world.json'),loadCatalog('stock-buildings.json')])
-        .then(([packed,stock,authored])=>({...packed,...stock,...authored}));
+    catalogRequest??=Promise.all([loadCatalog('index.json'),loadCatalog('packed-hd.json'),loadCatalog('stock-world.json'),loadCatalog('stock-buildings.json')])
+        .then(([packed,hd,stock,authored])=>({...packed,...hd,...stock,...authored}));
     return catalogRequest;
 }
 
