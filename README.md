@@ -23,6 +23,17 @@ mods that support the menu appear as tabs in the same window.
 <a id="in-game-showcase"></a>
 ### In-game showcase
 
+![Paving and surface detail at several gameplay zoom levels, with the Textures+ controls visible.](docs/images/textures-showcase.gif)
+
+Paving and surface detail at several gameplay zoom levels, with the Textures+ controls visible.
+
+**Sprite gallery**
+
+![Character sprites on the town cobblestones](docs/images/sprites-showcase.png)
+
+*The GIF cycles through captured screenshots; it is not gameplay video.*
+
+
 **World textures.** Grass, soil, and the repaired path on Prontera Field.
 
 ![Upscaled terrain and repaired dirt path on Prontera Field](docs/images/world-textures-in-game.png)
