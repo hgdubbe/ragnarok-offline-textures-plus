@@ -4,7 +4,7 @@ Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief 
 
 ## Project and delivery
 
-- Installed identity and directory name are both `eG-Textures+`. The manifest is `mod.json`. Keep that identity stable so the launcher and client retain settings across updates.
+- Installed identity and directory name are both `eG-Texturesplus`. The manifest is `mod.json`. Keep that identity stable so the launcher and client retain settings across updates.
 - The established private remote is `https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus.git`. Work with the existing Git credential helper. Verify each pushed branch or tag independently with `git ls-remote`.
 - Hindsight bank `Ragnarok` at `https://hindsight-api.miniserver.home.arpa` is the shared project memory. Recall topic-specific history before substantial work. Retain verified findings synchronously.
 - Check the working tree before edits. Preserve other people's work and any unrelated graphics mods. Keep client and emulator source, saves, credentials, GRFs, and generated game profiles outside commits.
