@@ -1,5 +1,11 @@
 # Textures+ contributor and agent instructions
 
+[Module README](README.md) · [Suite modules](README.md#suite-modules)
+
+**Install ID:** `eG-Textures-plus` · **Effect settings:** Esc → Graphics Enhanced → Textures+
+
+**On this page:** [Project and delivery](#project-and-delivery) · [Where to make changes](#where-to-make-changes) · [Art and archive changes](#art-and-archive-changes) · [Compatibility rules](#compatibility-rules) · [Verify and publish](#verify-and-publish)
+
 Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief and parallax controls. The client mod can run on stock resources. The full install uses both Textures+ GRFs alongside the original resource archive. Make changes in this repository through the mod API. For installation, staging and rollback, use [docs/INSTALL-AGENT.md](docs/INSTALL-AGENT.md).
 
 ## Project and delivery
@@ -20,7 +26,7 @@ Textures+ is the Ragnarok Offline world texture and sprite overhaul with relief 
 | Material catalogs and height image loading | `client/height-library.js` |
 | Parallax and shading math, light direction | `client/lighting.js` |
 | Existing scene-color capture used by the compositing pass | `client/surface-capture.js` |
-| Legacy launcher values, in-game settings link, and mod requirements | `mod.json` |
+| Mod identity and requirements | `mod.json` |
 
 ## Art and archive changes
 

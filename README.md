@@ -1,14 +1,15 @@
 # Textures+
 
-All effect settings are under **Esc → Graphics Enhanced**. The launcher only manages installation and enablement. Existing in-game preferences still take precedence over migrated launcher values.
+Part of the **Graphics Enhanced** suite for Ragnarok Offline.
 
-**Mod browser and install folder:** `eG-Textures-plus`. If upgrading from `Textures+`, remove that old folder from the active mods directory before installing.
+## Overview
 
 Textures+ is the world texture and sprite overhaul for Ragnarok Offline. The
 full install combines the two asset archives with the in-game relief and
 parallax controls.
 
-## What Textures+ does
+<a id="what-textures-does"></a>
+### What Textures+ does
 
 | Part | What you get |
 | --- | --- |
@@ -19,7 +20,41 @@ parallax controls.
 Textures+ can open **Graphics Enhanced** on its own. Other enabled graphics
 mods that support the menu appear as tabs in the same window.
 
-## Install the full overhaul
+<a id="in-game-showcase"></a>
+### In-game showcase
+
+**World textures.** Grass, soil, and the repaired path on Prontera Field.
+
+![Upscaled terrain and repaired dirt path on Prontera Field](docs/images/world-textures-in-game.png)
+
+**2× sprites.** The previous 2× pass is on the left. The final rebuild from
+the original art is on the right, with a player, Poring, wolf, and archer.
+The monsters are in different animation frames in the two captures.
+
+![Ragnarok Offline showing the previous 2× sprites beside the final original-derived 2× rebuild](docs/images/sprite-rebuild-in-game.png)
+
+**Buildings parallax.** Prontera, 217 / 225. Both views use the same camera,
+art pack, and relief shading. Only Buildings parallax changes. Look at the
+mortar and the edges of the stones.
+
+| Buildings at 0% | Buildings at 100% |
+| --- | --- |
+| ![Prontera wall with parallax off](docs/images/prontera-buildings-off.png) | ![The same wall with Buildings parallax at 100%](docs/images/prontera-buildings-on.png) |
+
+![Textures+ relief shading sliders open in Prontera](docs/images/textures-plus-relief.png)
+
+## Requirements
+
+Ragnarok Offline **1.8.5 or later**. Renewal and Pre-Renewal. The full overhaul needs the two GRFs described in [Asset pack](docs/ASSET-PACK.md). The controls can also run on stock resources.
+
+## Install and update
+
+1. Quit Ragnarok Offline before replacing an existing package. Back up the old folder outside `state/mods`.
+2. Put the package in `%APPDATA%/Ragnarok Offline/state/mods/eG-Textures-plus/` on Windows, with `mod.json` directly inside.
+3. Open **Settings → Mods**, enable `eG-Textures-plus`, and apply. Use the launcher to install, enable, disable, or remove the mod; effect settings are only available in game.
+
+<a id="install-the-full-overhaul"></a>
+### Install the full overhaul
 
 1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
 2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
@@ -49,36 +84,19 @@ and parallax controls off.
 `state\mods\eG-Textures-plus` and mount the two asset archives as shown above. Agents
 should follow the [installation and verification runbook](docs/INSTALL-AGENT.md).
 
-## In-game showcase
+## In-game controls
 
-**World textures.** Grass, soil, and the repaired path on Prontera Field.
+Open **Esc → Graphics Enhanced → Textures+**. Enabled suite modules share one window, with one tab per module. Settings belong to the game profile, not the launcher.
 
-![Upscaled terrain and repaired dirt path on Prontera Field](docs/images/world-textures-in-game.png)
-
-**2× sprites.** The previous 2× pass is on the left. The final rebuild from
-the original art is on the right, with a player, Poring, wolf, and archer.
-The monsters are in different animation frames in the two captures.
-
-![Ragnarok Offline showing the previous 2× sprites beside the final original-derived 2× rebuild](docs/images/sprite-rebuild-in-game.png)
-
-**Buildings parallax.** Prontera, 217 / 225. Both views use the same camera,
-art pack, and relief shading. Only Buildings parallax changes. Look at the
-mortar and the edges of the stones.
-
-| Buildings at 0% | Buildings at 100% |
-| --- | --- |
-| ![Prontera wall with parallax off](docs/images/prontera-buildings-off.png) | ![The same wall with Buildings parallax at 100%](docs/images/prontera-buildings-on.png) |
-
-![Textures+ relief shading sliders open in Prontera](docs/images/textures-plus-relief.png)
-
-## Controls
+<a id="controls"></a>
+### Controls
 
 In **Esc → Graphics Enhanced → Textures+**, open **Relief shading** or
 **Parallax strength**. Both groups update as you drag and save on release.
 
 **Relief shading** has four sliders for Natural terrain, Roads and paving,
 Buildings, and Rocks and props. At 0%, the relief pass is off for that group,
-including its parallax. Existing launcher values carry over. The launcher
+including its parallax. Migrated values are used as installation defaults. The launcher
 still enables or disables the mod.
 
 **Parallax strength** controls displacement separately for these six material
@@ -98,7 +116,20 @@ ground to **0%**. Set Roads and paving to **0%** if you want the streets
 flat too. At 0%, the category keeps its relief shading and loses parallax
 displacement. Silhouettes, collision, and cast shadows follow the original geometry.
 
-## Development
+## Troubleshooting
+
+If the tab is missing, confirm `eG-Textures-plus` is enabled, then reopen the game. For the full overhaul, verify both GRFs and their order in the asset-pack guide. The controls-only package works with stock resources.
+
+## Suite modules
+
+[Details+](https://git.miniserver.home.arpa/hen/ragnarok-offline-details-plus) | [Light+](https://git.miniserver.home.arpa/hen/ragnarok-offline-light-plus) | **Textures+** | [Weather+](https://git.miniserver.home.arpa/hen/ragnarok-offline-weather-plus) | [Wildlife+](https://git.miniserver.home.arpa/hen/ragnarok-offline-wildlife-plus) | [Picture Controls+](https://git.miniserver.home.arpa/hen/ragnarok-offline-picture-controls-plus)
+
+## Documentation
+
+[Agents](AGENTS.md) · [Asset Pack](docs/ASSET-PACK.md) · [Install Agent](docs/INSTALL-AGENT.md)
+
+<a id="development"></a>
+### Development
 
 See [AGENTS.md](AGENTS.md) for the code map, material authoring, live checks,
 and release procedure. The [asset pack notes](docs/ASSET-PACK.md) record the

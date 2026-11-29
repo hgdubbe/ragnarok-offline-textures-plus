@@ -1,5 +1,11 @@
 # Asset pack
 
+[Module README](../README.md) · [Suite modules](../README.md#suite-modules)
+
+**Install ID:** `eG-Textures-plus` · **Effect settings:** Esc → Graphics Enhanced → Textures+
+
+**On this page:** [Contents and source](#contents-and-source) · [Install order and verification](#install-order-and-verification)
+
 Textures+ 1.3.0 ships its 7.62 GiB art pack as two GRFs in the repository's
 linked [Forgejo package](https://git.miniserver.home.arpa/hen/-/packages/generic/textures-plus-assets/1.3.0).
 The [release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1)

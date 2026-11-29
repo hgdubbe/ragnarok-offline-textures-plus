@@ -1,5 +1,11 @@
 # Agent installation and verification
 
+[Module README](../README.md) · [Suite modules](../README.md#suite-modules)
+
+**Install ID:** `eG-Textures-plus` · **Effect settings:** Esc → Graphics Enhanced → Textures+
+
+**On this page:** [Locate the target](#locate-the-target) · [Stage and install](#stage-and-install) · [Build from Git](#build-from-git)
+
 A full Textures+ installation combines the controls ZIP, both asset GRFs,
 and the user's original Ragnarok Offline resources. The mod requires
 Ragnarok Offline 1.8.5 or later. The ZIP adds the Graphics Enhanced tab and
