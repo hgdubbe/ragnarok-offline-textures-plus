@@ -1,3 +1,5 @@
+import legacyLauncher from './launcher-migration.js';
+import inGameDefaults from './ingame-defaults.js';
 import { textureControls, parallaxRoles } from './parallax-control.js';
 import { createSurfaceCapture, bindSurfaceCapture } from './surface-capture.js';
 import { materialKey, materialCatalog, heightImage, materialDepthScale } from './height-library.js';
@@ -125,6 +127,7 @@ export function nearbySurfaces(map,centerX,centerZ,natural=1,road=1,catalog={},l
 }
 
 export default function init(settings,api) {
+    settings = { ...inGameDefaults, ...legacyLauncher, ...settings };
     const {relief,depths}=textureControls(settings,api);
     const buildings=buildingLayer(relief,depths);
     let map,program,buffer,vao,count=0,lastX,lastZ;

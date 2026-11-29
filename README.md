@@ -1,5 +1,7 @@
 # Textures+
 
+All effect settings are under **Esc → Graphics Enhanced**. The launcher only manages installation and enablement. Existing in-game preferences still take precedence over migrated launcher values.
+
 **Mod browser and install folder:** `eG-Textures-plus`. If upgrading from `Textures+`, remove that old folder from the active mods directory before installing.
 
 Textures+ is the world texture and sprite overhaul for Ragnarok Offline. The
@@ -21,7 +23,7 @@ mods that support the menu appear as tabs in the same window.
 
 1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
 2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
-3. Use the current source package, or rename both the top-level folder and `mod.json` name of the older release ZIP to `eG-Textures-plus` before extracting into `mods`. The final path is `mods\eG-Textures-plus\mod.json`, with `client`, `data`, and `settings` beside the manifest.
+3. Use the current source package, or rename both the top-level folder and `mod.json` name of the older release ZIP to `eG-Textures-plus` before extracting into `mods`. The final path is `mods\eG-Textures-plus\mod.json`, with `client` and `data` beside the manifest.
 4. Place both GRFs beside your original `data.grf`. In the Ragnarok Offline **Client Resources** setup, select the files below. Keep a note of your old selections for rollback.
 5. In **Settings → Mods**, enable **eG-Textures-plus** and choose **Apply**. Reopen the game to load the archives. In game, press **Esc → Graphics Enhanced → Textures+**.
 

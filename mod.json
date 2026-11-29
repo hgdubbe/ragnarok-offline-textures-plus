@@ -7,48 +7,5 @@
   "requires": {
     "app": ">=1.8.5",
     "era": "any"
-  },
-  "settings": [
-    {
-      "key": "terrain_strength",
-      "type": "number",
-      "default": 46,
-      "min": 0,
-      "max": 100,
-      "label": "Natural terrain relief"
-    },
-    {
-      "key": "road_strength",
-      "type": "number",
-      "default": 46,
-      "min": 0,
-      "max": 100,
-      "label": "Road and paving relief"
-    },
-    {
-      "key": "building_strength",
-      "type": "number",
-      "default": 42,
-      "min": 0,
-      "max": 100,
-      "label": "Building relief"
-    },
-    {
-      "key": "prop_strength",
-      "type": "number",
-      "default": 35,
-      "min": 0,
-      "max": 100,
-      "label": "Rock and prop relief"
-    },
-    {
-      "key": "surface_depth",
-      "type": "number",
-      "default": 55,
-      "min": 0,
-      "max": 100,
-      "label": "Default parallax strength"
-    }
-  ],
-  "settingsPage": "settings/index.html"
+  }
 }
