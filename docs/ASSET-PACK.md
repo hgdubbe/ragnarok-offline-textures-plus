@@ -36,7 +36,7 @@ paths for publication. The original `data.grf` is the base resource.
 
 Verify the file lengths and hashes against the [asset manifest](asset-manifest.json)
 or `SHA256SUMS.txt` before mounting both files. Keep the mod code in the
-`eG-Texturesplus` mod folder and the GRFs beside the original resource archive.
+`eG-Textures-plus` mod folder and the GRFs beside the original resource archive.
 
 On an isolated desktop profile, read back the generated `DATA.INI` to
 confirm precedence. Check the native asset server returns the packed
