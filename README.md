@@ -37,42 +37,19 @@ Paving and surface detail at several gameplay zoom levels, with the Textures+ co
 
 Ragnarok Offline **1.8.5 or later**. Renewal and Pre-Renewal. The full overhaul needs the two GRFs described in [Asset pack](docs/ASSET-PACK.md). The controls can also run on stock resources.
 
-## Install and update
+## Full-pack downloads
 
-1. Quit Ragnarok Offline before replacing an existing package. Back up the old folder outside `state/mods`.
-2. Put the package in `%APPDATA%/Ragnarok Offline/state/mods/eG-Textures-plus/` on Windows, with `mod.json` directly inside.
-3. Open **Settings → Mods**, enable `eG-Textures-plus`, and apply. Use the launcher to install, enable, disable, or remove the mod; effect settings are only available in game.
+Download all five volumes into the same folder. They are one archive containing the complete texture and sprite pack, both 512px GRFs, and the matching Textures+ controls.
 
-<a id="install-the-full-overhaul"></a>
-### Install the full overhaul
+[001](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.001) · [002](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.002) · [003](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.003) · [004](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.004) · [005](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.005)
 
-1. Use **Ragnarok Offline 1.8.5 or later** with your original game resources configured. Download the controls ZIP and both GRF files from the [Textures+ release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.3.1). The two GRFs total about **7.62 GiB**.
-2. On Windows, open `%APPDATA%\Ragnarok Offline\state\mods` in File Explorer. If you use a custom game profile, use its `state\mods` folder.
-3. Use the current source package, or rename both the top-level folder and `mod.json` name of the older release ZIP to `eG-Textures-plus` before extracting into `mods`. The final path is `mods\eG-Textures-plus\mod.json`, with `client` and `data` beside the manifest.
-4. Place both GRFs beside your original `data.grf`. In the Ragnarok Offline **Client Resources** setup, select the files below. Keep a note of your old selections for rollback.
-5. In **Settings → Mods**, enable **eG-Textures-plus** and choose **Apply**. Reopen the game to load the archives. In game, press **Esc → Graphics Enhanced → Textures+**.
+[Release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/install-512) · [Installation and reassembly manual](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/INSTALL.md) · [SHA-256 checksums](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/SHA256SUMS.txt)
 
-| Client Resources field | Select this file |
-| --- | --- |
-| `official_data.grf` | `ragnarok-2x-world-01.grf` |
-| `rdata.grf` | `ragnarok-2x-world-02.grf` |
-| `data.grf` | Your original `data.grf` |
-
-The first two files are parts of the same pack and go ahead of `data.grf` in
-the lookup order. Use the [asset package and checksums](https://git.miniserver.home.arpa/hen/-/packages/generic/textures-plus-assets/1.3.0)
-to verify both downloads. The controls ZIP can also be installed by itself
-for supported relief on the original art. The two GRFs add the world and
-sprite upgrades.
-
-**Update or roll back.** Keep the installed folder named `eG-Textures-plus` to
-preserve saved settings. Back up the old folder outside `mods` before
-replacing it. To revert the art, restore the previous archive selections in
-Client Resources and relaunch. Use **Settings → Mods** to switch the relief
-and parallax controls off.
-
-**Installing from Git?** Copy `client`, `data`, `settings`, `mod.json`, and `LICENSE` into
-`state\mods\eG-Textures-plus` and mount the two asset archives as shown above. Agents
-should follow the [installation and verification runbook](docs/INSTALL-AGENT.md).
+1. Download `Textures-plus-512.7z.001` through `Textures-plus-512.7z.005` into one folder. Keep the filenames unchanged. The first four volumes are 1.9 GiB each; the fifth holds the remainder. These are pieces of one archive, not separate installs.
+2. In 7-Zip, open **only** `Textures-plus-512.7z.001` and choose **Extract**. 7-Zip reads the remaining parts automatically. From Windows Command Prompt: `"C:\Program Files\7-Zip\7z.exe" x Textures-plus-512.7z.001 -oTextures-plus-512`. Compare the downloads and extracted files against `SHA256SUMS.txt` with PowerShell `Get-FileHash -Algorithm SHA256 -LiteralPath '<file>'`.
+3. Quit Ragnarok Offline. Back up the old Textures+ folder **outside** `state\mods`. Extract the included `Textures-plus-512-controls.zip` into `%APPDATA%\Ragnarok Offline\state\mods` so `eG-Textures-plus\mod.json` is directly inside it. Do not layer this over the old preview: its loose height maps override the GRFs.
+4. In Ragnarok Offline **Client Resources**, set `official_data.grf` to `ragnarok-2x-world-01-height512.grf` and `rdata.grf` to `ragnarok-2x-world-02-height512.grf`. Keep your existing base `data.grf` in its own field. The base game archive is not part of this download.
+5. Enable `eG-Textures-plus` in **Settings → Mods**, apply, and reopen the game. In game, open **Esc → Graphics Enhanced → Textures+**.
 
 ## In-game controls
 
