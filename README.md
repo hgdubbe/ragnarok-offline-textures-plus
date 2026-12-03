@@ -89,7 +89,7 @@ If the tab is missing, confirm `eG-Textures-plus` is enabled, then reopen the ga
 
 ## Suite modules
 
-[Details+](https://git.miniserver.home.arpa/hen/ragnarok-offline-details-plus) | [Light+](https://git.miniserver.home.arpa/hen/ragnarok-offline-light-plus) | **Textures+** | [Weather+](https://git.miniserver.home.arpa/hen/ragnarok-offline-weather-plus) | [Wildlife+](https://git.miniserver.home.arpa/hen/ragnarok-offline-wildlife-plus) | [Picture Controls+](https://git.miniserver.home.arpa/hen/ragnarok-offline-picture-controls-plus)
+[Environment+](https://git.miniserver.home.arpa/hen/ragnarok-offline-environment-plus) | [Light+](https://git.miniserver.home.arpa/hen/ragnarok-offline-light-plus) | **Textures+** | [Picture Controls+](https://git.miniserver.home.arpa/hen/ragnarok-offline-picture-controls-plus)
 
 ## Documentation
 
