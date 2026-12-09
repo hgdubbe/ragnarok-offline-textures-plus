@@ -53,7 +53,7 @@ void main(){
     float fogFade=uFog?1.0-smoothstep(uFogRange.x,uFogRange.y,gl_FragCoord.z/gl_FragCoord.w):1.0;
     vec4 bounds=vec4(-1e4,-1e4,1e4,1e4);
     vec2 shifted=materialParallax(uImage,vUv,bounds,vPosition,uEye,uDepth);
-    float change=materialDetail(uImage,vUv,shifted,bounds,vPosition,uLightDir)*uRelief*fogFade;
+    float change=materialDetail(uImage,vUv,shifted,bounds,vPosition,uLightDir)*uRelief*fogFade*.45;
     if(!opaqueModelPixel(texture(uImage,shifted)))discard;
     fragColor=reliefComposite(uImage,vUv,mix(vUv,shifted,fogFade),bounds,change);
 }`;
