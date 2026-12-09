@@ -8,6 +8,9 @@ Textures+ is the world texture and sprite overhaul for Ragnarok Offline. The
 full install combines the two asset archives with the in-game relief and
 parallax controls.
 
+New to Textures+? The [User Guide](docs/USER-GUIDE.md) walks through download,
+install, and the optional Texture Pack Builder in plain language.
+
 <a id="what-textures-does"></a>
 ### What Textures+ does
 
@@ -93,7 +96,7 @@ If the tab is missing, confirm `eG-Textures-plus` is enabled, then reopen the ga
 
 ## Documentation
 
-[Agents](AGENTS.md) · [Asset Pack](docs/ASSET-PACK.md) · [Install Agent](docs/INSTALL-AGENT.md)
+[User Guide](docs/USER-GUIDE.md) · [Agents](AGENTS.md) · [Asset Pack](docs/ASSET-PACK.md) · [Install Agent](docs/INSTALL-AGENT.md)
 
 <a id="development"></a>
 ### Development
