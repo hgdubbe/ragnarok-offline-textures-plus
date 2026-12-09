@@ -31,12 +31,8 @@ A full setup has three parts:
 
 Open the **Textures+ 1.4.0** release and grab what you need:
 
-- **Release (mod + builder tool):**
-  [Forgejo](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.4.0)
-  · [GitHub](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/v1.4.0)
-- **Texture pack** (the large archive, unchanged):
-  [Forgejo `install-512`](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/install-512)
-  · [GitHub `install-512`](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/install-512)
+- **Release (mod + builder tool):** [GitHub](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/v1.4.0)
+- **Texture pack** (the large archive, unchanged): [GitHub `install-512`](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/install-512)
 
 In the 1.4.0 release you will find:
 

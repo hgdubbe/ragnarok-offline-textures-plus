@@ -44,9 +44,9 @@ Ragnarok Offline **1.8.5 or later**. Renewal and Pre-Renewal. The full overhaul 
 
 Download all five volumes into the same folder. They are one archive containing the complete texture and sprite pack, both 512px GRFs, and the matching Textures+ controls.
 
-[001](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.001) · [002](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.002) · [003](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.003) · [004](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.004) · [005](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.005)
+[001](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.001) · [002](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.002) · [003](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.003) · [004](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.004) · [005](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/Textures-plus-512.7z.005)
 
-[Release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/install-512) · [Installation and reassembly manual](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/INSTALL.md) · [SHA-256 checksums](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/download/install-512/SHA256SUMS.txt)
+[Release](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/install-512) · [Installation and reassembly manual](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/INSTALL.md) · [SHA-256 checksums](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/download/install-512/SHA256SUMS.txt)
 
 1. Download `Textures-plus-512.7z.001` through `Textures-plus-512.7z.005` into one folder. Keep the filenames unchanged. The first four volumes are 1.9 GiB each; the fifth holds the remainder. These are pieces of one archive, not separate installs.
 2. In 7-Zip, open **only** `Textures-plus-512.7z.001` and choose **Extract**. 7-Zip reads the remaining parts automatically. From Windows Command Prompt: `"C:\Program Files\7-Zip\7z.exe" x Textures-plus-512.7z.001 -oTextures-plus-512`. Compare the downloads and extracted files against `SHA256SUMS.txt` with PowerShell `Get-FileHash -Algorithm SHA256 -LiteralPath '<file>'`.
@@ -64,7 +64,7 @@ two source GRFs.
 ![Texture Pack Builder: choose the source folder, tick categories, set the output folder, then Build GRF.](docs/images/manual-builder.png)
 
 Download `Texture-Pack-Builder-1.4.0.zip` from the
-[1.4.0 release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.4.0),
+[1.4.0 release](https://github.com/hgdubbe/ragnarok-offline-textures-plus/releases/tag/v1.4.0),
 put `textures-plus-gui.exe` (or the terminal `textures-plus-packager.exe`) in the
 same folder as the two source GRFs, tick the categories you want, and press
 **Build GRF**. Full steps are in the [User Guide](docs/USER-GUIDE.md).
@@ -107,7 +107,7 @@ If the tab is missing, confirm `eG-Textures-plus` is enabled, then reopen the ga
 
 ## Suite modules
 
-[Environment+](https://git.miniserver.home.arpa/hen/ragnarok-offline-environment-plus) | [Light+](https://git.miniserver.home.arpa/hen/ragnarok-offline-light-plus) | **Textures+** | [Picture Controls+](https://git.miniserver.home.arpa/hen/ragnarok-offline-picture-controls-plus)
+[Environment+](https://github.com/hgdubbe/ragnarok-offline-environment-plus) | [Light+](https://github.com/hgdubbe/ragnarok-offline-light-plus) | **Textures+** | [Picture Controls+](https://github.com/hgdubbe/ragnarok-offline-picture-controls-plus)
 
 ## Documentation
 
