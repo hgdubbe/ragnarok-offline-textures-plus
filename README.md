@@ -40,6 +40,10 @@ Paving and surface detail at several gameplay zoom levels, with the Textures+ co
 
 Ragnarok Offline **1.8.5 or later**. Renewal and Pre-Renewal. The full overhaul needs the two GRFs described in [Asset pack](docs/ASSET-PACK.md). The controls can also run on stock resources.
 
+## Step-By-Step installation
+
+![Step-by-Step texture pack generation](docs/images/step-by-step.jpg)
+
 ## Full-pack downloads
 
 Download all five volumes into the same folder. They are one archive containing the complete texture and sprite pack, both 512px GRFs, and the matching Textures+ controls.
