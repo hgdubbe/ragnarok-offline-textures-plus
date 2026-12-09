@@ -8,6 +8,9 @@ Textures+ is the world texture and sprite overhaul for Ragnarok Offline. The
 full install combines the two asset archives with the in-game relief and
 parallax controls.
 
+New to Textures+? The [User Guide](docs/USER-GUIDE.md) walks through download,
+install, and the optional Texture Pack Builder in plain language.
+
 <a id="what-textures-does"></a>
 ### What Textures+ does
 
@@ -51,6 +54,21 @@ Download all five volumes into the same folder. They are one archive containing 
 4. In Ragnarok Offline **Client Resources**, set `official_data.grf` to `ragnarok-2x-world-01-height512.grf` and `rdata.grf` to `ragnarok-2x-world-02-height512.grf`. Keep your existing base `data.grf` in its own field. The base game archive is not part of this download.
 5. Enable `eG-Textures-plus` in **Settings → Mods**, apply, and reopen the game. In game, open **Esc → Graphics Enhanced → Textures+**.
 
+## Texture Pack Builder (optional)
+
+If you only want *some* categories — or want to keep the game's original sprites
+instead of the rebuilt ones — the **Texture Pack Builder** rebuilds a
+customized, smaller `textures-plus-01.grf` / `textures-plus-02.grf` pair from the
+two source GRFs.
+
+![Texture Pack Builder: choose the source folder, tick categories, set the output folder, then Build GRF.](docs/images/manual-builder.png)
+
+Download `Texture-Pack-Builder-1.4.0.zip` from the
+[1.4.0 release](https://git.miniserver.home.arpa/hen/ragnarok-offline-textures-plus/releases/tag/v1.4.0),
+put `textures-plus-gui.exe` (or the terminal `textures-plus-packager.exe`) in the
+same folder as the two source GRFs, tick the categories you want, and press
+**Build GRF**. Full steps are in the [User Guide](docs/USER-GUIDE.md).
+
 ## In-game controls
 
 Open **Esc → Graphics Enhanced → Textures+**. Enabled suite modules share one window, with one tab per module. Settings belong to the game profile, not the launcher.
@@ -93,7 +111,7 @@ If the tab is missing, confirm `eG-Textures-plus` is enabled, then reopen the ga
 
 ## Documentation
 
-[Agents](AGENTS.md) · [Asset Pack](docs/ASSET-PACK.md) · [Install Agent](docs/INSTALL-AGENT.md)
+[User Guide](docs/USER-GUIDE.md) · [Agents](AGENTS.md) · [Asset Pack](docs/ASSET-PACK.md) · [Install Agent](docs/INSTALL-AGENT.md)
 
 <a id="development"></a>
 ### Development
