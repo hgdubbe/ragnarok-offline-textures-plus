@@ -149,6 +149,7 @@ struct App {
     sources: [PathBuf; 2],
     categories: Vec<Category>,
     out_dir: PathBuf,
+    verify: bool,
     source_hint: Option<String>,
     report: Option<BuildReport>,
     error: Option<String>,
@@ -167,6 +168,7 @@ impl App {
             sources: [PathBuf::new(), PathBuf::new()],
             categories: Vec::new(),
             out_dir: PathBuf::new(),
+            verify: true,
             source_hint: None,
             report: None,
             error: None,
@@ -262,6 +264,7 @@ impl App {
             sources: self.sources.clone(),
             output_dir: self.out_dir.clone(),
             selected,
+            verify: self.verify,
         };
         let cancel = Arc::new(AtomicBool::new(false));
         let progress = build::shared_progress();
@@ -319,7 +322,18 @@ impl App {
                 let p = self.progress.lock().unwrap();
                 phase_name(&p.phase).to_string()
             }
-            Stage::Done => "verified".to_string(),
+            Stage::Done => {
+                let verified = self
+                    .report
+                    .as_ref()
+                    .map(|r| r.archives.iter().all(|a| a.verified))
+                    .unwrap_or(false);
+                if verified {
+                    "verified".to_string()
+                } else {
+                    "built".to_string()
+                }
+            }
             Stage::Failed => "failed".to_string(),
         }
     }
@@ -345,6 +359,8 @@ impl App {
     fn ui_ready(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::bottom("action_bar").show(ctx, |ui| {
             ui.horizontal(|ui| {
+                ui.checkbox(&mut self.verify, "Verify output");
+                ui.add_space(16.0);
                 let n = self.categories.iter().filter(|c| c.on).count();
                 ui.label(
                     egui::RichText::new(format!(
@@ -451,10 +467,16 @@ impl App {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
+                                        let unit = if c.name == build::SPRITES_CATEGORY {
+                                            "sprite/palette files"
+                                        } else {
+                                            "textures"
+                                        };
                                         ui.label(
                                             egui::RichText::new(format!(
-                                                "{} textures",
-                                                commas(c.count)
+                                                "{} {}",
+                                                commas(c.count),
+                                                unit
                                             ))
                                             .weak(),
                                         );
@@ -548,13 +570,12 @@ impl App {
                 ui.add_space(14.0);
                 ui.label(egui::RichText::new(detail).monospace().weak());
                 ui.add_space(22.0);
-                ui.label(
-                    egui::RichText::new(
-                        "Outputs are renamed into place only after every payload has been \
-                         verified; canceling removes the half-written pair.",
-                    )
-                    .weak(),
-                );
+                let note = if self.verify {
+                    "Outputs are renamed into place only after every payload has been verified; canceling removes the half-written pair."
+                } else {
+                    "Verification is off — outputs are written but not re-checked; canceling removes the half-written pair."
+                };
+                ui.label(egui::RichText::new(note).weak());
             });
         });
     }
@@ -583,7 +604,12 @@ impl App {
                     return;
                 };
                 ui.add_space(6.0);
-                ui.colored_label(c_ok(), "Build complete — every payload verified");
+                let verified = r.archives.iter().all(|a| a.verified);
+                if verified {
+                    ui.colored_label(c_ok(), "Build complete — every payload verified");
+                } else {
+                    ui.colored_label(c_ok(), "Build complete — verification skipped");
+                }
                 ui.add_space(6.0);
                 ui.label(egui::RichText::new("Output").strong());
                 ui.label(
@@ -603,18 +629,26 @@ impl App {
                             });
                         });
                         ui.add_space(4.0);
-                        ui.label(format!(
-                            "{} entries   ·   {} unique payloads   ·   {} re-verified",
-                            commas(a.entries),
-                            commas(a.unique_payloads),
-                            a.payloads_verified
-                        ));
-                        ui.label(
-                            egui::RichText::new(format!("sha256  {}", a.sha256))
-                                .monospace()
-                                .size(12.5)
-                                .weak(),
-                        );
+                        if a.verified {
+                            ui.label(format!(
+                                "{} entries   ·   {} unique payloads   ·   {} re-verified",
+                                commas(a.entries),
+                                commas(a.unique_payloads),
+                                a.payloads_verified
+                            ));
+                            ui.label(
+                                egui::RichText::new(format!("sha256  {}", a.sha256))
+                                    .monospace()
+                                    .size(12.5)
+                                    .weak(),
+                            );
+                        } else {
+                            ui.label(format!(
+                                "{} entries   ·   {} unique payloads   ·   verification skipped",
+                                commas(a.entries),
+                                commas(a.unique_payloads)
+                            ));
+                        }
                     });
                     ui.add_space(8.0);
                 }
@@ -625,7 +659,11 @@ impl App {
                     .selected
                     .iter()
                     .map(|c| {
-                        let n = r.per_category.get(c).copied().unwrap_or(0);
+                        let n = if c == build::SPRITES_CATEGORY {
+                            r.sprites_kept
+                        } else {
+                            r.per_category.get(c).copied().unwrap_or(0)
+                        };
                         format!("{} ({})", c, commas(n))
                     })
                     .collect();
@@ -646,6 +684,11 @@ impl App {
                     "height maps: {} kept   ·   {} dropped",
                     commas(r.height_kept),
                     commas(r.height_dropped)
+                ));
+                ui.label(format!(
+                    "sprites: {} kept   ·   {} dropped",
+                    commas(r.sprites_kept),
+                    commas(r.sprites_dropped)
                 ));
                 ui.add_space(12.0);
                 ui.label(
@@ -709,7 +752,7 @@ impl eframe::App for App {
             self.themed = true;
         }
         if !self.size_set {
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(720.0, 600.0)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(720.0, 700.0)));
             self.size_set = true;
         }
         self.poll_worker();

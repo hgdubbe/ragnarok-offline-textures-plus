@@ -19,7 +19,11 @@ front-ends share one build library: a terminal TUI/CLI
      `water810`) are always kept;
    - height PNGs ride along with their category (the in-game relief sliders
      set them to 0 when unwanted — nothing is lost);
-   - sprites, animations, palettes and everything else are copied verbatim.
+   - the sprite `.spr`/`.act` pairs and palette `.pal` overwrites are gated
+     by a seventh `sprites` category (40,153 sprite/animation pairs + 3,435
+     palettes, all in archive 01); switching it off leaves the client on the
+     base `data.grf` originals;
+   - every other payload is copied verbatim.
 3. Writes a fresh, size-balanced archive pair (GRF v2, two files because the
    format's 32-bit offsets cap a single file below the pack size) plus a
    regenerated `index.json`.
@@ -59,7 +63,7 @@ builds into the first free `output`/`output-1`/… directory beside the
 sources. Everything works through keys and mouse — no text input:
 
 - `↑`/`↓`/`Tab` move, `space`/`enter` toggle and activate
-- `a` select all, `n` clear
+- `a` select all, `n` clear, `v` toggle output verification (on by default)
 - `q`/`esc` quit; `esc` during a build cancels it (the in-progress output is
   removed — nothing half-built stays)
 
@@ -79,7 +83,7 @@ the two source GRFs next to the executable (or in the current directory); the
   (all on by default), with `Select all` / `Clear` shortcuts;
 - **Build GRF** runs the build on a worker thread; the screen shows live phase,
   progress and elapsed time, and **Cancel** aborts and removes the half-written
-  pair;
+  pair; **Verify output** (checked by default) toggles the re-read/re-hash pass;
 - when done it reports each archive's size, SHA-256 and verification counts,
   with **Open output folder** and **Build again**.
 
@@ -94,10 +98,15 @@ textures-plus-packager.exe --grf1 A.grf --grf2 B.grf --select rock,prop --out DI
 textures-plus-packager.exe --list-categories --grf1 A.grf --grf2 B.grf
 ```
 
-- `--select` takes a comma-separated category list (default: all categories).
+- `--select` takes a comma-separated category list (default: all categories
+  plus `sprites`): `building`, `flora`, `ground`, `paving`, `prop`, `rock`,
+  `sprites`.
+- `--no-verify` skips the re-read/re-hash pass — identical output bytes, just
+  unconfirmed (same as the TUI `v` toggle and the GUI checkbox).
 - `--out` must not already contain the outputs; a failed build cleans up its
   half-written pair so the next run can reuse the directory.
-- `--list-categories` prints the catalog's per-category entry counts.
+- `--list-categories` prints the per-category entry counts plus the `sprites`
+  row.
 
 ## Notes
 

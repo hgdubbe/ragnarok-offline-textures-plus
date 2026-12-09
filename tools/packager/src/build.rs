@@ -9,7 +9,9 @@
 //!   * height PNGs ride along with their category — kept only when the
 //!     catalog entry referencing them survived;
 //!   * the material catalog is regenerated from the filtered entries;
-//!   * sprites, palettes and every other payload are always copied verbatim.
+//!   * sprite `.spr`/`.act` pairs and palette `.pal` overwrites are gated by
+//!     the `sprites` pseudo-category (off → the client falls back to the base
+//!     `data.grf` originals); every other payload is copied verbatim.
 //!
 //! Kept payloads are byte-for-byte copies; only `index.json` is generated.
 //! The builder mirrors `tools/refresh-height-grfs.py`: same record layout,
@@ -38,6 +40,17 @@ use crate::{
 pub const TEXTURE_PREFIX: &[u8] = b"data\\texture\\";
 pub const MATERIALS_PREFIX: &[u8] = b"data\\texture\\ragnarok-materials\\";
 pub const CATALOG_NAME: &[u8] = b"data\\texture\\ragnarok-materials\\index.json";
+
+/// Sprite/palette overwrite entries — gated by the `sprites` pseudo-category.
+/// Measured on the height512 pack: 80,306 `.spr`/`.act` pairs + 3,435 `.pal`,
+/// all inside source archive 01.
+pub const SPRITE_PREFIX: &[u8] = b"data\\sprite\\";
+pub const PALETTE_PREFIX: &[u8] = b"data\\palette\\";
+
+/// Pseudo-category (absent from the material catalog): gates the sprite and
+/// palette overwrites. Lives in `Options::selected` like any category; off →
+/// the client falls back to the base `data.grf` originals.
+pub const SPRITES_CATEGORY: &str = "sprites";
 
 /// Output file stem: `<stem>-01.grf`, `<stem>-02.grf`, `verification.json`.
 pub const OUT_STEM: &str = "textures-plus";
@@ -95,6 +108,9 @@ pub struct Options {
     pub sources: [PathBuf; 2],
     pub output_dir: PathBuf,
     pub selected: HashSet<String>,
+    /// Re-read + re-hash every payload after writing. Slow on multi-GB packs;
+    /// skipping it writes identical bytes, just leaves them unconfirmed.
+    pub verify: bool,
 }
 
 #[derive(Debug)]
@@ -107,6 +123,8 @@ pub struct ArchiveReport {
     pub unchanged_entries: usize,
     pub added_entries: usize,
     pub payloads_verified: usize,
+    /// False when the re-read/re-hash pass was skipped (`Options::verify`).
+    pub verified: bool,
 }
 
 #[derive(Debug)]
@@ -120,6 +138,8 @@ pub struct BuildReport {
     pub uncategorized_kept: usize,
     pub height_kept: usize,
     pub height_dropped: usize,
+    pub sprites_kept: usize,
+    pub sprites_dropped: usize,
     pub other_kept: usize,
     pub archives: Vec<ArchiveReport>,
     pub output_dir: PathBuf,
@@ -226,6 +246,8 @@ pub fn build(
     let mut uncategorized_kept = 0usize;
     let mut height_kept = 0usize;
     let mut height_dropped = 0usize;
+    let mut sprites_kept = 0usize;
+    let mut sprites_dropped = 0usize;
     let mut other_kept = 0usize;
     for (i, a) in [&a0, &a1].into_iter().enumerate() {
         for e in &a.entries {
@@ -260,6 +282,16 @@ pub fn build(
                         true
                     }
                 }
+            } else if name.starts_with(SPRITE_PREFIX) || name.starts_with(PALETTE_PREFIX) {
+                // Sprite .spr/.act pairs and palette .pal overwrites: gated by
+                // the sprites pseudo-category; off = base data.grf originals.
+                let k = opts.selected.contains(SPRITES_CATEGORY);
+                if k {
+                    sprites_kept += 1;
+                } else {
+                    sprites_dropped += 1;
+                }
+                k
             } else {
                 other_kept += 1;
                 true
@@ -358,38 +390,64 @@ pub fn build(
         base += units[i].len();
     }
 
-    // ---- Verify. ----
-    set(&progress, Phase::Verifying, "Verifying output archives…");
-    let mut src_by_name: HashMap<&[u8], (usize, Row)> =
-        HashMap::with_capacity(a0.entries.len() + a1.entries.len());
-    for (i, a) in [&a0, &a1].into_iter().enumerate() {
-        for e in &a.entries {
-            if src_by_name
-                .insert(e.name.as_slice(), (i, e.row))
-                .is_some()
-            {
-                bail!(
-                    "entry {:?} exists in both source archives",
-                    String::from_utf8_lossy(e.name.as_slice())
-                );
+    // ---- Verify (optional). ----
+    let mut reports = Vec::with_capacity(2);
+    if opts.verify {
+        set(&progress, Phase::Verifying, "Verifying output archives…");
+        let mut src_by_name: HashMap<&[u8], (usize, Row)> =
+            HashMap::with_capacity(a0.entries.len() + a1.entries.len());
+        for (i, a) in [&a0, &a1].into_iter().enumerate() {
+            for e in &a.entries {
+                if src_by_name
+                    .insert(e.name.as_slice(), (i, e.row))
+                    .is_some()
+                {
+                    bail!(
+                        "entry {:?} exists in both source archives",
+                        String::from_utf8_lossy(e.name.as_slice())
+                    );
+                }
             }
         }
-    }
-    let mut reports = Vec::with_capacity(2);
-    for (i, w) in written.into_iter().enumerate() {
-        let expected = if i == 1 {
-            Some(new_cat_json.as_slice())
-        } else {
-            None
-        };
-        reports.push(verify_archive(
-            &w,
-            &mut src_files,
-            &src_by_name,
-            expected,
-            unchanged[i],
-            added[i],
-        )?);
+        for (i, w) in written.into_iter().enumerate() {
+            let expected = if i == 1 {
+                Some(new_cat_json.as_slice())
+            } else {
+                None
+            };
+            reports.push(verify_archive(
+                &w,
+                &mut src_files,
+                &src_by_name,
+                expected,
+                unchanged[i],
+                added[i],
+            )?);
+        }
+    } else {
+        set(
+            &progress,
+            Phase::Verifying,
+            "Verification skipped — archives written as-is",
+        );
+        for (i, w) in written.into_iter().enumerate() {
+            let label = w
+                .path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| w.path.display().to_string());
+            reports.push(ArchiveReport {
+                file: label,
+                bytes: w.bytes,
+                sha256: String::new(),
+                entries: w.entries.len(),
+                unique_payloads: w.unique_payloads,
+                unchanged_entries: unchanged[i],
+                added_entries: added[i],
+                payloads_verified: 0,
+                verified: false,
+            });
+        }
     }
 
     // ---- verification.json + report. ----
@@ -402,6 +460,7 @@ pub fn build(
             opts.sources[1].display().to_string(),
         ],
         "selected_categories": selected_sorted.clone(),
+        "verified": opts.verify,
         "catalog": {
             "entries_before": catalog_before,
             "entries_after": catalog_after,
@@ -411,11 +470,13 @@ pub fn build(
             "world_textures": world_kept,
             "uncategorized_textures": uncategorized_kept,
             "height_pngs": height_kept,
+            "sprite_palette_entries": sprites_kept,
             "other_entries": other_kept,
         },
         "dropped": {
             "world_textures": world_dropped,
             "height_pngs": height_dropped,
+            "sprite_palette_entries": sprites_dropped,
         },
         "archives": reports
             .iter()
@@ -428,6 +489,7 @@ pub fn build(
                 "unchanged_entries": r.unchanged_entries,
                 "added_entries": r.added_entries,
                 "payloads_verified": r.payloads_verified,
+                "verified": r.verified,
             }))
             .collect::<Vec<_>>(),
     });
@@ -445,6 +507,8 @@ pub fn build(
         uncategorized_kept,
         height_kept,
         height_dropped,
+        sprites_kept,
+        sprites_dropped,
         other_kept,
         archives: reports,
         output_dir: opts.output_dir.clone(),
@@ -456,9 +520,14 @@ pub fn build(
         p.units_done = units_total;
         p.bytes_done = bytes_total;
         p.message = format!(
-            "Built {} — {} entries, all payloads verified",
+            "Built {} — {} entries{}",
             opts.output_dir.display(),
-            report.archives.iter().map(|r| r.entries).sum::<usize>()
+            report.archives.iter().map(|r| r.entries).sum::<usize>(),
+            if opts.verify {
+                ", all payloads verified"
+            } else {
+                " (verification skipped)"
+            }
         );
     }
     Ok(report)
@@ -579,6 +648,7 @@ fn verify_archive(
         unchanged_entries: unchanged,
         added_entries: added,
         payloads_verified,
+        verified: true,
     })
 }
 
@@ -667,31 +737,40 @@ pub fn detect_sources_in(dir: &Path) -> Result<[PathBuf; 2]> {
     }
 }
 
-/// Read the material catalog from whichever source archive carries it.
+/// Read the material catalog from whichever source archive carries it, and
+/// count the sprite/palette overwrite entries for the `sprites` row. Both
+/// archives are scanned either way.
 pub fn load_categories(sources: &[PathBuf; 2]) -> Result<Vec<CategoryRow>> {
     let mut json: Option<Vec<u8>> = None;
+    let mut sprite_entries = 0usize;
     for s in sources {
         let a = grf::Archive::open(s)?;
         for e in a.entries.iter() {
-            if e.name == CATALOG_NAME {
+            if e.name.starts_with(SPRITE_PREFIX) || e.name.starts_with(PALETTE_PREFIX) {
+                sprite_entries += 1;
+            }
+            if json.is_none() && e.name == CATALOG_NAME {
                 let mut f = File::open(s)?;
                 f.seek(SeekFrom::Start(grf::HEADER as u64 + u64::from(e.row.offset)))?;
                 let mut buf = vec![0u8; e.row.stored as usize];
                 f.read_exact(&mut buf)?;
                 json = Some(grf::inflate(&buf)?);
-                break;
             }
-        }
-        if json.is_some() {
-            break;
         }
     }
     let json = json.context("neither source archive contains index.json")?;
     let cat = catalog::load(&json)?;
-    Ok(catalog::category_counts(&cat)
+    let mut rows: Vec<CategoryRow> = catalog::category_counts(&cat)
         .into_iter()
         .map(|(name, count)| CategoryRow { name, count })
-        .collect())
+        .collect();
+    if sprite_entries > 0 {
+        rows.push(CategoryRow {
+            name: SPRITES_CATEGORY.to_string(),
+            count: sprite_entries,
+        });
+    }
+    Ok(rows)
 }
 
 /// First `output`-style directory that does not already hold a built pair.

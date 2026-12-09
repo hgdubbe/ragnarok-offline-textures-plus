@@ -1,4 +1,4 @@
-//! Textures+ 512 packager — CLI/TUI binary.
+//! Texture Pack Builder — CLI/TUI binary.
 //!
 //! No arguments: the interactive TUI (the shipped default experience).
 //! With arguments: the headless build CLI for verification and automation.
@@ -44,8 +44,10 @@ fn print_help() {
            --grf1 <path>     first source archive  (default: the two *.grf in cwd)\n  \
            --grf2 <path>     second source archive\n  \
            --out <dir>       output directory (must not already contain the outputs)\n  \
-           --select <list>   comma-separated categories to include (default: all)\n  \
-           --list-categories print catalog categories with counts and exit\n  \
+           --select <list>   comma-separated categories to include (default: all,\n  \
+                             building,flora,ground,paving,prop,rock,sprites)\n  \
+           --no-verify       skip the output re-read/re-hash pass (faster, unconfirmed)\n  \
+           --list-categories print categories with counts and exit\n  \
            --help            this text\n"
     );
 }
@@ -62,6 +64,7 @@ fn run(args: Vec<String>) -> Result<()> {
     let mut out: Option<PathBuf> = None;
     let mut select: Option<Vec<String>> = None;
     let mut list_categories = false;
+    let mut no_verify = false;
 
     let mut i = 0;
     while i < args.len() {
@@ -89,6 +92,7 @@ fn run(args: Vec<String>) -> Result<()> {
                 );
             }
             "--list-categories" => list_categories = true,
+            "--no-verify" => no_verify = true,
             "-h" | "--help" => {
                 print_help();
                 return Ok(());
@@ -128,29 +132,44 @@ fn run(args: Vec<String>) -> Result<()> {
 
     // ---- catalog pre-check: validate --select / serve --list-categories ----
     if select.is_some() || list_categories {
-        let cat_json = read_catalog_json(&sources)?;
-        let full = crate::catalog::load(&cat_json)?;
-        let counts = crate::catalog::category_counts(&full);
+        let rows = build::load_categories(&sources)?;
+        let known: HashSet<String> = rows.iter().map(|r| r.name.clone()).collect();
         if list_categories {
-            println!("catalog categories ({} entries):", full.len());
-            for (k, n) in &counts {
-                println!("  {k:<10} {n:>6}");
+            let cat_total: usize = rows
+                .iter()
+                .filter(|r| r.name != build::SPRITES_CATEGORY)
+                .map(|r| r.count)
+                .sum();
+            println!("categories ({} catalog entries):", cat_total);
+            for r in &rows {
+                if r.name != build::SPRITES_CATEGORY {
+                    println!("  {:<10} {:>6}", r.name, r.count);
+                }
+            }
+            for r in &rows {
+                if r.name == build::SPRITES_CATEGORY {
+                    println!(
+                        "  {:<10} {:>6}  sprite/palette overwrites (off = base data.grf originals)",
+                        r.name, r.count
+                    );
+                }
             }
             return Ok(());
         }
         let want = select.take().unwrap();
         let mut unknown = Vec::new();
         for w in &want {
-            if !counts.contains_key(w.as_str()) {
+            if !known.contains(w) {
                 unknown.push(w.clone());
             }
         }
         if !unknown.is_empty() {
-            let known: Vec<&str> = counts.keys().map(|s| s.as_str()).collect();
+            let mut names: Vec<&str> = known.iter().map(|s| s.as_str()).collect();
+            names.sort();
             bail!(
                 "unknown categories: {} (known: {})",
                 unknown.join(", "),
-                known.join(", ")
+                names.join(", ")
             );
         }
         select = Some(want);
@@ -162,13 +181,13 @@ fn run(args: Vec<String>) -> Result<()> {
     let selected: HashSet<String> = match select {
         Some(v) => v.into_iter().collect(),
         None => {
-            // Default: everything in the catalog.
+            // Default: everything in the catalog, plus the sprites row.
             let cat_json = read_catalog_json(&sources)?;
             let full = crate::catalog::load(&cat_json)?;
-            crate::catalog::category_counts(&full)
-                .keys()
-                .cloned()
-                .collect()
+            let mut sel: HashSet<String> =
+                crate::catalog::category_counts(&full).keys().cloned().collect();
+            sel.insert(build::SPRITES_CATEGORY.to_string());
+            sel
         }
     };
 
@@ -176,6 +195,7 @@ fn run(args: Vec<String>) -> Result<()> {
         sources,
         output_dir: out_dir,
         selected,
+        verify: !no_verify,
     };
     let progress: SharedProgress = build::shared_progress();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -255,29 +275,38 @@ fn run(args: Vec<String>) -> Result<()> {
         println!("  {k:<10} {n:>6}");
     }
     println!(
-        "kept: {} world textures ({} uncategorized), {} height PNGs, {} other entries",
+        "kept: {} world textures ({} uncategorized), {} height PNGs, {} sprite/palette entries, {} other entries",
         report.world_kept + report.uncategorized_kept,
         report.uncategorized_kept,
         report.height_kept,
+        report.sprites_kept,
         report.other_kept
     );
     println!(
-        "dropped: {} world textures, {} height PNGs",
-        report.world_dropped, report.height_dropped
+        "dropped: {} world textures, {} height PNGs, {} sprite/palette entries",
+        report.world_dropped, report.height_dropped, report.sprites_dropped
     );
     for a in &report.archives {
         println!();
         println!("--- {} ---", a.file);
         println!("  size:     {}", build::fmt_bytes(a.bytes));
-        println!("  sha256:   {}", a.sha256);
         println!(
             "  entries:  {} ({} copied + {} added)",
             a.entries, a.unchanged_entries, a.added_entries
         );
-        println!(
-            "  payloads: {} unique, all {} re-hashed OK",
-            a.unique_payloads, a.payloads_verified
-        );
+        if a.verified {
+            println!("  sha256:   {}", a.sha256);
+            println!(
+                "  payloads: {} unique, all {} re-hashed OK",
+                a.unique_payloads, a.payloads_verified
+            );
+        } else {
+            println!("  sha256:   (verification skipped)");
+            println!(
+                "  payloads: {} unique (not re-verified)",
+                a.unique_payloads
+            );
+        }
     }
     println!();
     println!("verification.json written to {}", report.output_dir.display());

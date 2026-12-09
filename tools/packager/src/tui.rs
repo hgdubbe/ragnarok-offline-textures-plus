@@ -66,6 +66,7 @@ struct App {
     error: String,
     categories: Vec<build::CategoryRow>,
     selected: HashSet<String>,
+    verify: bool,
     cursor: usize,
     build: Option<BuildState>,
     report: Option<build::BuildReport>,
@@ -88,6 +89,7 @@ impl App {
             error: String::new(),
             categories: Vec::new(),
             selected: HashSet::new(),
+            verify: true,
             cursor: 0,
             build: None,
             report: None,
@@ -132,6 +134,7 @@ impl App {
             sources: self.sources.clone(),
             output_dir: out_dir.clone(),
             selected: self.selected.clone(),
+            verify: self.verify,
         };
         let progress = build::shared_progress();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -284,6 +287,7 @@ fn on_key(app: &mut App, k: &KeyEvent) {
                     app.selected = app.categories.iter().map(|c| c.name.clone()).collect()
                 }
                 KeyCode::Char('n') | KeyCode::Char('N') => app.selected.clear(),
+                KeyCode::Char('v') | KeyCode::Char('V') => app.verify = !app.verify,
                 KeyCode::Esc | KeyCode::Char('q') => app.quit = true,
                 _ => {}
             }
@@ -355,10 +359,12 @@ fn ui(f: &mut Frame, app: &mut App) {
 
 fn header(f: &mut Frame, area: Rect, right: &str) {
     let line = Line::from(vec![
-        Span::styled(" Textures+ 512 ", Style::new().fg(ACCENT).add_modifier(Modifier::BOLD)),
-        Span::styled("· Pack Builder", Style::new().fg(MUTED)),
+        Span::styled(
+            " Texture Pack Builder ",
+            Style::new().fg(ACCENT).add_modifier(Modifier::BOLD),
+        ),
         Span::raw(" ".repeat(
-            area.width.saturating_sub((right.chars().count() + 30) as u16) as usize,
+            area.width.saturating_sub((right.chars().count() + 23) as u16) as usize,
         )),
         Span::styled(right, Style::new().fg(MUTED)),
     ]);
@@ -419,18 +425,19 @@ fn draw_select(f: &mut Frame, app: &mut App) {
                 Style::new().fg(MUTED)
             };
             let mark = if checked { "[✓]" } else { "[ ]" };
-            let text = format!(
-                "  {mark}  {:<10} {:>7} textures",
-                c.name,
-                commas(c.count)
-            );
+            let unit = if c.name == build::SPRITES_CATEGORY {
+                "files"
+            } else {
+                "textures"
+            };
+            let text = format!("  {mark}  {:<10} {:>7} {}", c.name, commas(c.count), unit);
             ListItem::new(Line::from(Span::styled(text, style)))
         })
         .collect();
     let list_block = Block::new()
         .borders(Borders::ALL)
         .border_style(Style::new().fg(MUTED))
-        .title(" Texture categories — height maps follow their category ")
+        .title(" Categories — height maps follow their texture ")
         .title_style(Style::new().fg(ACCENT));
     let list_area = left;
     let inner = inset(list_area, 1);
@@ -452,7 +459,7 @@ fn draw_select(f: &mut Frame, app: &mut App) {
         let tex: usize = app
             .categories
             .iter()
-            .filter(|c| app.selected.contains(&c.name))
+            .filter(|c| app.selected.contains(&c.name) && c.name != build::SPRITES_CATEGORY)
             .map(|c| c.count)
             .sum();
         let lines = vec![
@@ -467,6 +474,19 @@ fn draw_select(f: &mut Frame, app: &mut App) {
                 Span::styled(" Textures ", Style::new().fg(MUTED)),
                 Span::styled(commas(tex), Style::new().fg(OK).add_modifier(Modifier::BOLD)),
             ]),
+            Line::from(vec![
+                Span::styled(" Verify  ", Style::new().fg(MUTED)),
+                Span::styled(
+                    if app.verify {
+                        "on (re-hashes output)"
+                    } else {
+                        "off (fast)"
+                    },
+                    Style::new()
+                        .fg(if app.verify { OK } else { MUTED })
+                        .add_modifier(Modifier::BOLD),
+                ),
+            ]),
             Line::from(""),
             Line::from(Span::styled(
                 " 4 uncategorized textures are\n always included.",
@@ -477,7 +497,7 @@ fn draw_select(f: &mut Frame, app: &mut App) {
                 Style::new().fg(MUTED),
             )),
             Line::from(Span::styled(
-                " Sprites, animations and\n palettes are always included.",
+                " Sprites off → the client falls\n back to base data.grf originals.",
                 Style::new().fg(MUTED),
             )),
             Line::from(Span::styled(
@@ -521,7 +541,7 @@ fn draw_select(f: &mut Frame, app: &mut App) {
     footer(
         f,
         outer[2],
-        "↑↓ move · space/enter toggle & activate · a select all · n clear · q quit · mouse works too",
+        "↑↓ move · space/enter toggle & activate · a select all · n clear · v verify · q quit · mouse works too",
     );
 }
 
@@ -678,11 +698,18 @@ fn draw_done(f: &mut Frame, app: &mut App) {
             commas(a.unchanged_entries),
             commas(a.added_entries)
         )));
-        lines.push(Line::from(format!(
-            "   sha256 {}… · {} payloads re-hashed ✓",
-            &a.sha256[..12],
-            commas(a.payloads_verified)
-        )));
+        if a.verified {
+            lines.push(Line::from(format!(
+                "   sha256 {}… · {} payloads re-hashed ✓",
+                &a.sha256[..12.min(a.sha256.len())],
+                commas(a.payloads_verified)
+            )));
+        } else {
+            lines.push(Line::from(format!(
+                "   {} unique payloads · verification skipped",
+                commas(a.unique_payloads)
+            )));
+        }
         lines.push(Line::from(""));
     }
     lines.push(Line::from(format!(
@@ -691,15 +718,17 @@ fn draw_done(f: &mut Frame, app: &mut App) {
         commas(report.catalog_after)
     )));
     lines.push(Line::from(format!(
-        "Kept: {} world textures ({} uncategorized) · {} height maps",
+        "Kept: {} world textures ({} uncategorized) · {} height maps · {} sprite/palette files",
         commas(report.world_kept + report.uncategorized_kept),
         report.uncategorized_kept,
-        commas(report.height_kept)
+        commas(report.height_kept),
+        commas(report.sprites_kept)
     )));
     lines.push(Line::from(format!(
-        "Dropped: {} world textures · {} height maps",
+        "Dropped: {} world textures · {} height maps · {} sprite/palette files",
         commas(report.world_dropped),
-        commas(report.height_dropped)
+        commas(report.height_dropped),
+        commas(report.sprites_dropped)
     )));
 
     let block = Block::new()
