@@ -24,6 +24,7 @@ encoding_rs = "0.8"
 flate2 = "1"
 rayon = "1"
 ratatui = "0.29"
+rfd = "0.15"
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 

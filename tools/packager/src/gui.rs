@@ -1,9 +1,9 @@
-//! Textures+ 512 Pack Builder — GUI binary (`textures-plus-gui.exe`).
+//! Texture Pack Builder — GUI binary (`textures-plus-gui.exe`).
 //!
-//! One window over the same pipeline the CLI/TUI drive: pick texture
-//! categories, build a verified GRF pair, review the report. Sources are
-//! auto-detected next to the executable (or cwd); output goes to the first
-//! free `output` directory next to the sources.
+//! One window over the same pipeline the CLI/TUI drive: choose a source
+//! folder, tick the texture categories, build a verified GRF pair, review the
+//! report. Sources auto-detect next to the executable (or cwd); the Browse
+//! buttons let you point at any source folder and any output folder.
 
 use std::{
     collections::HashSet,
@@ -19,7 +19,7 @@ use std::{
 use eframe::egui;
 use textures_plus_packager::build::{self, BuildReport, Options, Phase, SharedProgress};
 
-const TITLE: &str = "Textures+ 512 — Pack Builder";
+const TITLE: &str = "Texture Pack Builder";
 
 // ---- palette ---------------------------------------------------------------
 fn c_bg() -> egui::Color32 {
@@ -66,6 +66,27 @@ fn apply_theme(ctx: &egui::Context) {
     v.widgets.active.bg_fill = c_accent();
     v.widgets.active.bg_stroke = egui::Stroke::NONE;
     ctx.set_visuals(v);
+
+    // egui's built-in sizes (Body 12.5, Small 9, Mono 12) are too small to read
+    // comfortably on a desktop; scale every text style up once.
+    use egui::{FontFamily, FontId, TextStyle};
+    ctx.style_mut(|style| {
+        style
+            .text_styles
+            .insert(TextStyle::Body, FontId::new(16.0, FontFamily::Proportional));
+        style
+            .text_styles
+            .insert(TextStyle::Small, FontId::new(12.5, FontFamily::Proportional));
+        style
+            .text_styles
+            .insert(TextStyle::Button, FontId::new(15.0, FontFamily::Proportional));
+        style
+            .text_styles
+            .insert(TextStyle::Heading, FontId::new(22.0, FontFamily::Proportional));
+        style
+            .text_styles
+            .insert(TextStyle::Monospace, FontId::new(14.0, FontFamily::Monospace));
+    });
 }
 
 fn main() -> eframe::Result {
@@ -128,6 +149,7 @@ struct App {
     sources: [PathBuf; 2],
     categories: Vec<Category>,
     out_dir: PathBuf,
+    source_hint: Option<String>,
     report: Option<BuildReport>,
     error: Option<String>,
     progress: SharedProgress,
@@ -145,6 +167,7 @@ impl App {
             sources: [PathBuf::new(), PathBuf::new()],
             categories: Vec::new(),
             out_dir: PathBuf::new(),
+            source_hint: None,
             report: None,
             error: None,
             progress: build::shared_progress(),
@@ -154,31 +177,73 @@ impl App {
             size_set: false,
             themed: false,
         };
-        if let Err(e) = app.setup() {
-            app.error = Some(format!("{e:#}"));
-            app.stage = Stage::Failed;
-        }
+        app.setup();
         app
     }
 
-    fn setup(&mut self) -> anyhow::Result<()> {
-        self.sources = build::detect_sources()?;
-        let rows = build::load_categories(&self.sources)?;
-        self.categories = rows
-            .into_iter()
-            .map(|r| Category {
-                name: r.name,
-                count: r.count,
-                on: true,
-            })
-            .collect();
+    /// Best-effort startup: auto-detect the sources next to the executable. If
+    /// that fails we stay on the Ready screen and let the user Browse.
+    fn setup(&mut self) {
+        match build::detect_sources() {
+            Ok(sources) => self.load_from(sources),
+            Err(e) => self.source_hint = Some(format!("{e:#}")),
+        }
+    }
+
+    /// Adopt a source pair: reload categories and propose a fresh output dir.
+    fn load_from(&mut self, sources: [PathBuf; 2]) {
+        self.sources = sources;
+        match build::load_categories(&self.sources) {
+            Ok(rows) => {
+                self.categories = rows
+                    .into_iter()
+                    .map(|r| Category {
+                        name: r.name,
+                        count: r.count,
+                        on: true,
+                    })
+                    .collect();
+                self.source_hint = None;
+            }
+            Err(e) => {
+                self.error = Some(format!("{e:#}"));
+                self.stage = Stage::Failed;
+                return;
+            }
+        }
         let base = self
             .sources[0]
             .parent()
             .unwrap_or(Path::new("."))
             .join("output");
         self.out_dir = build::pick_out_dir(&base);
-        Ok(())
+    }
+
+    fn browse_source(&mut self) {
+        let start = self
+            .sources[0]
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        if let Some(dir) = rfd::FileDialog::new().set_directory(&start).pick_folder() {
+            match build::detect_sources_in(&dir) {
+                Ok(sources) => self.load_from(sources),
+                Err(e) => self.source_hint = Some(format!("{e:#}")),
+            }
+        }
+    }
+
+    fn browse_output(&mut self) {
+        let start = self
+            .out_dir
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+        if let Some(dir) = rfd::FileDialog::new().set_directory(&start).pick_folder() {
+            self.out_dir = dir;
+        }
     }
 
     fn start_build(&mut self) {
@@ -293,7 +358,7 @@ impl App {
                     ui.add_enabled_ui(n > 0, |ui| {
                         let btn = egui::Button::new(egui::RichText::new("Build GRF").strong())
                             .fill(c_accent())
-                            .min_size(egui::vec2(140.0, 32.0));
+                            .min_size(egui::vec2(150.0, 34.0));
                         if ui.add(btn).clicked() {
                             self.start_build();
                         }
@@ -304,20 +369,54 @@ impl App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(640.0);
+                ui.set_max_width(680.0);
                 ui.add_space(6.0);
 
-                ui.label(egui::RichText::new("Source archives").strong());
-                for s in &self.sources {
-                    ui.label(
-                        egui::RichText::new(s.display().to_string())
-                            .monospace()
-                            .small()
-                            .weak(),
-                    );
-                }
-                ui.add_space(18.0);
+                // ---- Source folder ----
+                Self::card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.strong("Source folder");
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("Browse…").clicked() {
+                                self.browse_source();
+                            }
+                        });
+                    });
+                    ui.add_space(8.0);
+                    if self.sources[0].as_os_str().is_empty() {
+                        let hint = self.source_hint.clone().unwrap_or_else(|| {
+                            "Choose the folder that holds the two source GRF files.".to_string()
+                        });
+                        ui.label(egui::RichText::new(hint).weak());
+                    } else {
+                        if let Some(dir) = self.sources[0].parent() {
+                            ui.label(
+                                egui::RichText::new(dir.display().to_string())
+                                    .monospace()
+                                    .size(13.5)
+                                    .weak(),
+                            );
+                        }
+                        let names: Vec<String> = self
+                            .sources
+                            .iter()
+                            .map(|s| {
+                                s.file_name()
+                                    .map(|f| f.display().to_string())
+                                    .unwrap_or_default()
+                            })
+                            .collect();
+                        ui.label(
+                            egui::RichText::new(names.join("   ·   "))
+                                .monospace()
+                                .size(13.5)
+                                .weak(),
+                            );
+                        }
+                });
+                ui.add_space(16.0);
 
+                // ---- Texture categories ----
                 Self::card(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.strong("Texture categories");
@@ -335,46 +434,56 @@ impl App {
                         });
                     });
                     ui.add_space(12.0);
-                    let mut first = true;
-                    for c in self.categories.iter_mut() {
-                        if !first {
-                            ui.add_space(7.0);
-                        }
-                        first = false;
-                        ui.horizontal(|ui| {
-                            ui.checkbox(&mut c.on, &c.name);
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                ui.label(
-                                    egui::RichText::new(format!("{} textures", commas(c.count)))
-                                        .weak()
-                                        .small(),
+                    if self.categories.is_empty() {
+                        ui.label(
+                            egui::RichText::new("No categories yet — choose a source folder first.")
+                                .weak(),
+                        );
+                    } else {
+                        let mut first = true;
+                        for c in self.categories.iter_mut() {
+                            if !first {
+                                ui.add_space(8.0);
+                            }
+                            first = false;
+                            ui.horizontal(|ui| {
+                                ui.checkbox(&mut c.on, &c.name);
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "{} textures",
+                                                commas(c.count)
+                                            ))
+                                            .weak(),
+                                        );
+                                    },
                                 );
                             });
-                        });
+                        }
                     }
                 });
                 ui.add_space(16.0);
 
-                ui.label(
-                    egui::RichText::new(
-                        "Height maps and depth data follow their category — set the in-game \
-                         relief sliders to 0 to disable them; nothing is lost. Sprites, palettes \
-                         and the four uncategorized textures are always included. Kept payloads \
-                         are copied byte-for-byte; every output payload is re-read and SHA-256 \
-                         verified before verification.json is written.",
-                    )
-                    .weak()
-                    .small(),
-                );
-                ui.add_space(16.0);
-
-                ui.label(egui::RichText::new("Output").strong());
-                ui.label(
-                    egui::RichText::new(self.out_dir.display().to_string())
-                        .monospace()
-                        .small()
-                        .weak(),
-                );
+                // ---- Output folder ----
+                Self::card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.strong("Output folder");
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("Browse…").clicked() {
+                                self.browse_output();
+                            }
+                        });
+                    });
+                    ui.add_space(8.0);
+                    ui.label(
+                        egui::RichText::new(self.out_dir.display().to_string())
+                            .monospace()
+                            .size(13.5)
+                            .weak(),
+                    );
+                });
                 ui.add_space(6.0);
             });
         });
@@ -393,7 +502,7 @@ impl App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(640.0);
+                ui.set_max_width(680.0);
                 ui.add_space(28.0);
                 let (phase, frac, detail) = {
                     let p = self.progress.lock().unwrap();
@@ -433,20 +542,18 @@ impl App {
                     egui::ProgressBar::new(frac)
                         .text(format!("{:.1} %", frac * 100.0))
                         .fill(c_accent())
-                        .desired_height(22.0)
+                        .desired_height(26.0)
                         .animate(true),
                 );
                 ui.add_space(14.0);
-                ui.label(egui::RichText::new(detail).monospace().small().weak());
+                ui.label(egui::RichText::new(detail).monospace().weak());
                 ui.add_space(22.0);
                 ui.label(
                     egui::RichText::new(
-                        "Outputs are written as .grf.partial files and renamed into place only \
-                         after every payload has been verified. Canceling removes the \
-                         half-written pair.",
+                        "Outputs are renamed into place only after every payload has been \
+                         verified; canceling removes the half-written pair.",
                     )
-                    .weak()
-                    .small(),
+                    .weak(),
                 );
             });
         });
@@ -471,7 +578,7 @@ impl App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(640.0);
+                ui.set_max_width(680.0);
                 let Some(r) = &self.report else {
                     return;
                 };
@@ -482,7 +589,7 @@ impl App {
                 ui.label(
                     egui::RichText::new(r.output_dir.display().to_string())
                         .monospace()
-                        .small()
+                        .size(13.5)
                         .weak(),
                 );
                 ui.add_space(14.0);
@@ -505,7 +612,7 @@ impl App {
                         ui.label(
                             egui::RichText::new(format!("sha256  {}", a.sha256))
                                 .monospace()
-                                .small()
+                                .size(12.5)
                                 .weak(),
                         );
                     });
@@ -546,8 +653,7 @@ impl App {
                         "verification.json sits next to the archives; the client mounts the pair \
                          exactly like the full pack.",
                     )
-                    .weak()
-                    .small(),
+                    .weak(),
                 );
                 ui.add_space(6.0);
             });
@@ -572,13 +678,13 @@ impl App {
 
         egui::CentralPanel::default().show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(640.0);
+                ui.set_max_width(680.0);
                 ui.add_space(6.0);
                 ui.colored_label(c_err(), "Build failed");
                 ui.add_space(8.0);
                 if let Some(e) = &self.error {
                     Self::card(ui, |ui| {
-                        ui.label(egui::RichText::new(e).monospace().small());
+                        ui.label(egui::RichText::new(e).monospace().size(13.0));
                     });
                 }
                 if !self.categories.is_empty() {
@@ -588,8 +694,7 @@ impl App {
                             "No half-written archives were left behind — fix the problem and \
                              build again.",
                         )
-                        .weak()
-                        .small(),
+                        .weak(),
                     );
                 }
             });
@@ -604,7 +709,7 @@ impl eframe::App for App {
             self.themed = true;
         }
         if !self.size_set {
-            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(700.0, 490.0)));
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(720.0, 600.0)));
             self.size_set = true;
         }
         self.poll_worker();
@@ -614,9 +719,7 @@ impl eframe::App for App {
                 ui.heading(TITLE);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(
-                        egui::RichText::new(self.status_text())
-                            .color(self.status_color())
-                            .small(),
+                        egui::RichText::new(self.status_text()).color(self.status_color()),
                     );
                 });
             });

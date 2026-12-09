@@ -602,6 +602,20 @@ pub struct CategoryRow {
     pub count: usize,
 }
 
+/// All `.grf` files directly inside `dir` (unreadable entries are skipped).
+fn grfs_in(dir: &Path) -> Result<Vec<PathBuf>> {
+    Ok(fs::read_dir(dir)
+        .with_context(|| format!("reading {}", dir.display()))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .map(|x| x.eq_ignore_ascii_case("grf"))
+                .unwrap_or(false)
+        })
+        .collect())
+}
+
 /// Locate the two source archives: next to the executable first, then cwd.
 pub fn detect_sources() -> Result<[PathBuf; 2]> {
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -615,30 +629,42 @@ pub fn detect_sources() -> Result<[PathBuf; 2]> {
     }
     dirs.dedup();
     for d in &dirs {
-        let mut found: Vec<PathBuf> = fs::read_dir(d)
-            .with_context(|| format!("reading {}", d.display()))?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| {
-                p.extension()
-                    .map(|x| x.eq_ignore_ascii_case("grf"))
-                    .unwrap_or(false)
-            })
-            .collect();
-        found.sort();
-        match found.len() {
-            2 => return Ok([found[0].clone(), found[1].clone()]),
-            n if n > 2 => bail!(
-                "found {n} .grf files in {} — the pack must contain exactly two source archives",
+        let mut found = grfs_in(d)?;
+        if found.len() == 2 {
+            found.sort();
+            return Ok([found[0].clone(), found[1].clone()]);
+        }
+        if found.len() > 2 {
+            bail!(
+                "found {} .grf files in {} — the pack must contain exactly two source archives",
+                found.len(),
                 d.display()
-            ),
-            _ => {}
+            );
         }
     }
     bail!(
         "no source archives found — put the two Textures+ 512 GRF files \
          next to this tool and run it again"
     )
+}
+
+/// Locate the two source archives inside one specific directory (GUI folder picker).
+pub fn detect_sources_in(dir: &Path) -> Result<[PathBuf; 2]> {
+    let mut found = grfs_in(dir)?;
+    match found.len() {
+        2 => {
+            found.sort();
+            Ok([found[0].clone(), found[1].clone()])
+        }
+        n if n > 2 => bail!(
+            "found {n} .grf files in {} — the pack must contain exactly two source archives",
+            dir.display()
+        ),
+        _ => bail!(
+            "no .grf files in {} — choose the folder that holds the two source archives",
+            dir.display()
+        ),
+    }
 }
 
 /// Read the material catalog from whichever source archive carries it.

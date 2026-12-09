@@ -40,7 +40,7 @@ cargo build --release   # -> target/release/textures-plus-packager.exe  (TUI + C
 ```
 
 Rust 2021 edition; dependencies: anyhow, crossterm, eframe/egui, encoding_rs,
-flate2, rayon, ratatui, serde_json, sha2. The crate is one shared library
+flate2, rayon, ratatui, rfd, serde_json, sha2. The crate is one shared library
 (`build`, `catalog`, `grf`) plus two binaries that drive it.
 
 ## Usage
@@ -69,9 +69,12 @@ dropped-texture tallies.
 
 ### GUI (`textures-plus-gui.exe`)
 
-A separate windowed exe for the same job — no terminal needed. Place it next
-to the two source GRFs (or run it from their directory) and start it:
+A separate windowed exe for the same job — no terminal needed. It auto-detects
+the two source GRFs next to the executable (or in the current directory); the
+**Browse…** buttons let you point at any source folder and any output folder:
 
+- **Source folder** / **Output folder** cards each have a **Browse…** picker;
+  choosing a source folder re-reads the archives and reloads the categories;
 - the window lists the texture categories with counts; tick the ones you want
   (all on by default), with `Select all` / `Clear` shortcuts;
 - **Build GRF** runs the build on a worker thread; the screen shows live phase,
@@ -80,8 +83,9 @@ to the two source GRFs (or run it from their directory) and start it:
 - when done it reports each archive's size, SHA-256 and verification counts,
   with **Open output folder** and **Build again**.
 
-It uses the exact same build pipeline and verification as the TUI/CLI and
-writes to the same first-free `output` directory beside the sources.
+It uses the exact same build pipeline and verification as the TUI/CLI. The
+output folder defaults to the first free `output`/`output-1`/… directory beside
+the sources; the picker overrides it.
 
 ### Headless CLI (automation and verification)
 
